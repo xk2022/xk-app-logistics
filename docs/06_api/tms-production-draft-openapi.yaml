@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TMS production dispatch draft (not exposed)
-  version: 0.0.2-draft
+  version: 0.0.3-draft
   description: All v2 routes denied at security boundary. Future contract only; no success response is enabled.
 paths:
   /api/v2/tms/tasks/{taskId}/recommendations:
@@ -17,6 +17,11 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
+        '200':
+          description: Future success only; currently unreachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecommendationsEnvelope'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/PolicyDenied'}
@@ -37,6 +42,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ExceptionRequest'}
       responses:
+        '200':
+          description: Future success only; currently unreachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalEnvelope'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/PolicyDenied'}
@@ -57,6 +67,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ConfirmRequest'}
       responses:
+        '200':
+          description: Future success only; currently unreachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchResultEnvelope'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/PolicyDenied'}
@@ -77,6 +92,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ReassignRequest'}
       responses:
+        '200':
+          description: Future success only; currently unreachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchResultEnvelope'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/PolicyDenied'}
@@ -97,6 +117,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/RevokeRequest'}
       responses:
+        '200':
+          description: Future success only; currently unreachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DispatchResultEnvelope'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/PolicyDenied'}
@@ -179,3 +204,73 @@ components:
       properties:
         expectedGeneration: {type: integer, minimum: 0, maximum: 9007199254740991}
         reason: {type: string, minLength: 1, maxLength: 500}
+    Candidate:
+      type: object
+      additionalProperties: false
+      required: [driverId, mainVehicleId, trailerId, driverVersion, mainVersion, trailerVersion, rank, reasons]
+      properties:
+        driverId: {type: string, format: uuid}
+        mainVehicleId: {type: string, format: uuid}
+        trailerId: {type: [string, 'null'], format: uuid}
+        driverVersion: {type: integer, minimum: 0, maximum: 9007199254740991}
+        mainVersion: {type: integer, minimum: 0, maximum: 9007199254740991}
+        trailerVersion: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991}
+        rank: {type: integer, minimum: 1, maximum: 100}
+        reasons: {type: array, maxItems: 32, items: {type: string}}
+    Recommendations:
+      type: object
+      additionalProperties: false
+      required: [generation, policyVersion, evaluatedAt, truncated, candidates]
+      properties:
+        generation: {type: integer, minimum: 0, maximum: 9007199254740991}
+        policyVersion: {type: string}
+        evaluatedAt: {type: string, format: date-time}
+        truncated: {type: boolean}
+        candidates: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Candidate'}}
+    Approval:
+      type: object
+      additionalProperties: false
+      required: [approvalId, taskId, generation, policyVersion, expiresAt]
+      properties:
+        approvalId: {type: string, format: uuid}
+        taskId: {type: string, format: uuid}
+        generation: {type: integer, minimum: 0, maximum: 9007199254740991}
+        policyVersion: {type: string}
+        expiresAt: {type: string, format: date-time}
+    DispatchResult:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, taskId, generation, status, policyVersion]
+      properties:
+        assignmentId: {type: string, format: uuid}
+        taskId: {type: string, format: uuid}
+        generation: {type: integer, minimum: 1, maximum: 9007199254740991}
+        status: {enum: [ASSIGNED, REVOKED]}
+        policyVersion: {type: string}
+    RecommendationsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, timestamp, data]
+      properties:
+        code: {const: '0000'}
+        message: {type: string}
+        timestamp: {type: string, format: date-time}
+        data: {$ref: '#/components/schemas/Recommendations'}
+    ApprovalEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, timestamp, data]
+      properties:
+        code: {const: '0000'}
+        message: {type: string}
+        timestamp: {type: string, format: date-time}
+        data: {$ref: '#/components/schemas/Approval'}
+    DispatchResultEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, timestamp, data]
+      properties:
+        code: {const: '0000'}
+        message: {type: string}
+        timestamp: {type: string, format: date-time}
+        data: {$ref: '#/components/schemas/DispatchResult'}
