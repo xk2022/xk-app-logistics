@@ -121,6 +121,26 @@ class UpmsIT {
     }
 
     @Test
+    void reservedV2NamespaceDeniesAnonymousAndAllAuthenticatedRoles() throws Exception {
+        String task = UUID.randomUUID().toString();
+        var paths = List.of("/api/v2", "/api/v2/tms", "/api/v2/tms/tasks/" + task + "/recommendations", "/api/v2/unknown");
+        Browser anonymous = new Browser();
+        for (String path : paths) assertThat(anonymous.get(path).statusCode()).isIn(401, 403);
+        for (String role : List.of("ADMIN", "DISPATCHER", "DRIVER")) {
+            Browser browser = new Browser();
+            assertStatus(browser.login(account(role, false)), 200, "0000");
+            for (String path : paths) assertThat(browser.get(path).statusCode()).isEqualTo(403);
+            for (String suffix : List.of("dispatch-exceptions", "dispatch-confirmations")) {
+                String path = "/api/v2/tms/tasks/" + task + "/" + suffix;
+                assertThat(browser.post(path, Map.of(), true).statusCode()).isEqualTo(403);
+                assertThat(browser.post(path, Map.of(), false).statusCode()).isEqualTo(403);
+            }
+            assertStatus(browser.get("/api/v1/auth/me"), 200, "0000");
+        }
+        assertThat(count("SELECT count(*) FROM logistics.tms_assignment")).isZero();
+    }
+
+    @Test
     void allThreeRolesLoginReadTheirOwnAccountAndLogout() throws Exception {
         for (String role : List.of("ADMIN", "DISPATCHER", "DRIVER")) {
             Account account = account(role, false);
