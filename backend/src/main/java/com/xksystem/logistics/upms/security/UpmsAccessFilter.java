@@ -23,6 +23,7 @@ public class UpmsAccessFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/v1/fms/") || path.equals("/api/v1/fms");
         upms=upms||path.equals("/api/v1/orders")||path.startsWith("/api/v1/orders/");
         upms=upms||path.equals("/api/v1/tms")||path.startsWith("/api/v1/tms/");
+        upms=upms||path.equals("/api/v2")||path.startsWith("/api/v2/");
         if (upms && !request.isSecure()) {
             responses.error(request,response,403,"FORBIDDEN","請使用 HTTPS 安全連線"); return;
         }

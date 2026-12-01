@@ -46,7 +46,7 @@ public class UpmsSecurityConfiguration {
         // Security 7's explicit-authentication-strategy mode and reinstalls implicit handling.
         http.sessionManagement(session -> session.requireExplicitAuthenticationStrategy(true));
         http.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens)
-                .csrfTokenRequestHandler(new HeaderOnlyCsrfRequestHandler(request->request.getMethod().equals("POST")
+                .csrfTokenRequestHandler(new HeaderOnlyCsrfRequestHandler(request->request.getServletPath().equals("/api/v2") || request.getServletPath().startsWith("/api/v2/") || request.getMethod().equals("POST")
                         &&(request.getServletPath().matches("/api/v1/tms/my-tasks/[^/]+/evidence")
                         ||request.getServletPath().matches("/api/v1/tms/my-tasks/[^/]+/exceptions(?:/[^/]+/supplement-requests/[^/]+/(?:evidence|submit))?")
                         ||request.getServletPath().matches("/api/v1/tms/exceptions/[^/]+/(?:supplement-requests|resolve)")
@@ -58,6 +58,7 @@ public class UpmsSecurityConfiguration {
                 .accessDeniedHandler((request, response, exception) -> responses.error(request,response,403,
                         exception instanceof CsrfException?"CSRF_INVALID":"FORBIDDEN","無權執行此操作，請確認權限或重新整理後再試")));
         http.authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v2", "/api/v2/**").denyAll()
                 .requestMatchers("/actuator/health", "/api/v1/status", "/api/v1/auth/csrf", "/api/v1/auth/login").permitAll()
                 .requestMatchers("/api/v1/upms/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/adm/**").hasRole("ADMIN")

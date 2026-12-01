@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: TMS production dispatch draft (not exposed)
-  version: 0.0.1-draft
-  description: Candidate contract only. No controller or approved production policy exists.
+  version: 0.0.2-draft
+  description: All v2 routes denied at security boundary. Future contract only; no success response is enabled.
 paths:
   /api/v2/tms/tasks/{taskId}/recommendations:
     get:
-      operationId: draftRecommendations
+      security:
+        - session: []
       parameters:
         - name: taskId
           in: path
@@ -16,24 +17,165 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
-        '409':
-          description: Policy not confirmed; proposed response, error code pending registry review
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [code, message, data, timestamp]
-                properties:
-                  code: {type: string}
-                  message: {type: string}
-                  timestamp: {type: string, format: date-time}
-                  data:
-                    type: object
-                    additionalProperties: false
-                    required: [reason]
-                    properties:
-                      reason: {const: POLICY_NOT_CONFIRMED}
-        '401': {description: Authentication required}
-        '403': {description: Authorization denied}
-        '404': {description: Task unavailable}
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/PolicyDenied'}
+  /api/v2/tms/tasks/{taskId}/dispatch-exceptions:
+    post:
+      security:
+        - session: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExceptionRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/PolicyDenied'}
+  /api/v2/tms/tasks/{taskId}/dispatch-confirmations:
+    post:
+      security:
+        - session: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfirmRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/PolicyDenied'}
+  /api/v2/tms/dispatches/{id}/reassign:
+    post:
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReassignRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/PolicyDenied'}
+  /api/v2/tms/dispatches/{id}/revoke:
+    post:
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RevokeRequest'}
+      responses:
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/PolicyDenied'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: XKSESSION}
+  parameters:
+    Csrf:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      schema: {type: string}
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$'}
+  responses:
+    Denied:
+      description: Security boundary denial
+    PolicyDenied:
+      description: Future policy denial; not currently reachable
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/PolicyDenied'}
+  schemas:
+    PolicyDenied:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, timestamp]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        timestamp: {type: string, format: date-time}
+        data:
+          type: object
+          additionalProperties: false
+          required: [reason]
+          properties:
+            reason: {const: POLICY_NOT_CONFIRMED}
+    ExceptionRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedGeneration, driverId, mainVehicleId, trailerId, policyVersion, ruleCodes, reason]
+      properties:
+        expectedGeneration: {type: integer, minimum: 0, maximum: 9007199254740991}
+        driverId: {type: string, format: uuid}
+        mainVehicleId: {type: string, format: uuid}
+        trailerId: {type: [string, 'null'], format: uuid}
+        policyVersion: {type: string, minLength: 1, maxLength: 64}
+        ruleCodes: {type: array, minItems: 1, maxItems: 32, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 64}}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    ConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedGeneration, driverId, mainVehicleId, trailerId, policyVersion, approvalId]
+      properties:
+        expectedGeneration: {type: integer, minimum: 0, maximum: 9007199254740991}
+        driverId: {type: string, format: uuid}
+        mainVehicleId: {type: string, format: uuid}
+        trailerId: {type: [string, 'null'], format: uuid}
+        policyVersion: {type: string, minLength: 1, maxLength: 64}
+        approvalId: {type: [string, 'null'], format: uuid}
+    ReassignRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedGeneration, driverId, mainVehicleId, trailerId, policyVersion, approvalId, reason]
+      properties:
+        expectedGeneration: {type: integer, minimum: 0, maximum: 9007199254740991}
+        driverId: {type: string, format: uuid}
+        mainVehicleId: {type: string, format: uuid}
+        trailerId: {type: [string, 'null'], format: uuid}
+        policyVersion: {type: string, minLength: 1, maxLength: 64}
+        approvalId: {type: [string, 'null'], format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    RevokeRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedGeneration, reason]
+      properties:
+        expectedGeneration: {type: integer, minimum: 0, maximum: 9007199254740991}
+        reason: {type: string, minLength: 1, maxLength: 500}
