@@ -286,3 +286,11 @@ M4-06 PR #29已完成PR及精確main四CI。M4-07最終本機 lint／typecheck�
 完整 LG-M5-01～07、Vercel／Render／Neon 產品部署、正式人車資格／照片政策與客戶 UAT 仍未完成或核准；本次不建立這些雲端資源，不發布 MVP v1.0.0，不進行正式營運部署。
 
 Showcase首版核心桌面／手機流程已公開驗證，手機返回Hub入口另由[導覽修正PR](https://github.com/xk2022/xk-app-logistics/pulls?q=is%3Apr+head%3Afix%2Fshowcase-mobile-hub-navigation+base%3Amain)及[重新發布PR](https://github.com/xk2022/xk-website-showcase/pulls?q=is%3Apr+head%3Afix%2Flogistics-mobile-hub-navigation+base%3Amain)保存最終收據；完整發布與失敗修正見[展示驗收](docs/09_testing/showcase-demo-validation.md)。
+
+## 推薦唯讀工程整合
+
+未註冊的推薦 Reader／Adapter 以同一個 PostgreSQL 唯讀 REPEATABLE READ
+快照串接 FMS、占用、診斷歷史及合成核心評估。正式推薦維持 UNKNOWN／拒絕，
+沒有新增入口或政策啟用參數；V1～V14 與既有 API 保留。
+15 項 PostgreSQL 工程案例、零寫入窗口及實際結果見
+[LG-PRD-004D-03C](docs/09_testing/lg-prd-004d-03c.md)。本包不觸發 CI、合併 main 或部署。

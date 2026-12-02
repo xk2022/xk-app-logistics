@@ -2,6 +2,8 @@
 
 LG-PRD：[正式交付基線](08_development/lg-prd-delivery.md) · [LG-PRD-SEC-001 安全修正與證據狀態](09_testing/lg-prd-sec-001.md)
 
+推薦工程：[LG-PRD-004D-03C 唯讀整合驗收](09_testing/lg-prd-004d-03c.md)。正式資格與政策仍維持拒絕。
+
 日期：2026-11-27（Asia/Taipei）。依 APP 規範使用 docs/；數字前綴分類。文件狀態：Draft、In Review、Approved、Deprecated。Q01–Q54 已核准；本批細化規格保留歷史決策的效力，未決例外另列。
 
 | 分類 | 文件 |

@@ -1,0 +1,3 @@
+# Test-only lifecycle cleanup; append to Spring's default test execution listeners.
+org.springframework.test.context.TestExecutionListener=\
+com.xksystem.logistics.support.ContainerContextCleanupListener
