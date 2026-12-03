@@ -33,6 +33,9 @@ public class TmsService {
         actor=authorization.requireDispatchManagerForWrite(principal);
         TmsDtos.Assignment hint=action==TmsValidation.Action.ASSIGN?null:store.assignment(target,false);
         UUID taskId=hint==null?target:hint.taskId();
+        // Historical successful receipts above retain their adopted fresh-auth replay semantics.
+        // A D05 ledger row permanently protects the task, including after its D05 revoke.
+        if(store.productionOwnedTask(taskId))throw TmsFailure.conflict("PROTECTED_RELATION","此任務已由新版派工交易管理");
         try{store.anchor(taskId,false);}catch(TmsFailure missing){
             if(missing.status()==404&&tasks.find(taskId).isPresent())throw TmsFailure.conflict("INVALID_STATE","任務尚未形成已受理的派工來源");throw missing;
         }

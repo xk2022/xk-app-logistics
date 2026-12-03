@@ -65,7 +65,7 @@ cp .env.example .env
 docker compose -f compose.yaml -f compose.dev.yaml up -d --build --wait
 ```
 
-開啟 **https://localhost:8443**。DEV 憑證由本機生成、有效 30 天，只用於本機驗收；瀏覽器首次需要信任該本機憑證。登入使用同源 HTTPS，Session Cookie 強制 Secure／HttpOnly／SameSite=Lax；HTTP 5173 僅保留工程檢查，不作帳號操作。後端 http://localhost:8084/actuator/health 僅回報健康狀態，`/api/v1/status` 為同源前端整合端點。資料庫容器就緒後，後端啟動時由 Flyway 建立 `logistics` schema、V1 工程基線、V2 UPMS 帳號／稽核、V3 ADM、V4 CRM、V5 OrderCore／TOM、V6 FMS 車輛、V7 FMS 司機、V8 TOM 不可變受理事件、V9 TMS 派工／占用、V10 獨立執行／事件／成功收據、V11 私有照片／選照關聯／原上傳收據、V12 異常與補件、V13 完成及有效解除、V14 管理確認及訂單結案結構、V15 例外核准與單次消耗稽核、V16 完整來源快照指紋，再由 Hibernate validate；沒有預設帳號、固定密碼或客戶種子資料。
+開啟 **https://localhost:8443**。DEV 憑證由本機生成、有效 30 天，只用於本機驗收；瀏覽器首次需要信任該本機憑證。登入使用同源 HTTPS，Session Cookie 強制 Secure／HttpOnly／SameSite=Lax；HTTP 5173 僅保留工程檢查，不作帳號操作。後端 http://localhost:8084/actuator/health 僅回報健康狀態，`/api/v1/status` 為同源前端整合端點。資料庫容器就緒後，後端啟動時由 Flyway 建立 `logistics` schema、V1 工程基線、V2 UPMS 帳號／稽核、V3 ADM、V4 CRM、V5 OrderCore／TOM、V6 FMS 車輛、V7 FMS 司機、V8 TOM 不可變受理事件、V9 TMS 派工／占用、V10 獨立執行／事件／成功收據、V11 私有照片／選照關聯／原上傳收據、V12 異常與補件、V13 完成及有效解除、V14 管理確認及訂單結案結構、V15 例外核准與單次消耗稽核、V16 完整來源快照指紋、V17 派工交易收據及改派核准綁定，再由 Hibernate validate；沒有預設帳號、固定密碼或客戶種子資料。
 
 以下主機執行方式只供工程偵錯。完整登入仍使用上述 HTTPS Compose；若自行組合主機前後端，須另接同源 TLS 代理，不可降低 Cookie 安全設定：
 
@@ -304,3 +304,12 @@ Showcase首版核心桌面／手機流程已公開驗證，手機返回Hub入口
 消耗必須與下一階段的實際派工同交易完成；本包不啟用正式派工。
 詳見[工程契約](docs/08_development/exception-approval-engine.md)及
 [實際驗證紀錄](docs/09_testing/lg-prd-004d-04.md)。
+
+## 派工交易工程引擎
+
+004D-05 整合即時資格檢核、三項資源原子占用、Generation、改派／撤派、
+例外核准消耗及不可變交易收據。推薦結果只提供診斷，不構成派工授權。
+引擎未註冊為服務或 HTTP 入口；正式資格矩陣、指定主管及白名單未核准，
+正常政策一律拒絕，既有 v2 路由保持封閉。正向交易僅限隔離合成測試資料庫。
+詳見[交易工程契約](docs/08_development/production-dispatch-transactions.md)及
+[實際驗證](docs/09_testing/lg-prd-004d-05.md)。本包不觸發 CI、合併 main 或部署。

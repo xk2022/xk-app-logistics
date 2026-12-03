@@ -164,18 +164,19 @@ class CurrentSchemaSnapshotTest(unittest.TestCase):
                      for name in TABLES},
             "schema": {"count": 1, "kinds": {"relation": 1}, "sha256": "0" * 64},
             "photo": {"count": 0, "valid": 0, "sha256": "0" * 64},
-            "history": [{"version": str(number), "success": True} for number in range(1, 17)],
+            "history": [{"version": str(number), "success": True} for number in range(1, 18)],
             "accounts": {}, "audit": {}, "lock": [{"id": 1}],
         }
 
-    def test_complete_v16_snapshot_compares_both_approval_ledgers(self):
+    def test_complete_v17_snapshot_compares_all_dispatch_and_approval_ledgers(self):
         before = self.checkpoint()
         result = assert_equal(before, copy.deepcopy(before))
-        self.assertEqual(result["tablesCompared"], 49)
-        self.assertEqual(result["tablesEqual"], 49)
+        self.assertEqual(result["tablesCompared"], 51)
+        self.assertEqual(result["tablesEqual"], 51)
 
-    def test_missing_or_changed_either_approval_ledger_rejects_snapshot(self):
-        for table in ("tms_exception_approval", "tms_exception_approval_consumption"):
+    def test_missing_or_changed_any_dispatch_or_approval_ledger_rejects_snapshot(self):
+        for table in ("tms_exception_approval", "tms_exception_approval_consumption",
+                      "tms_production_dispatch_command", "tms_reassignment_approval_binding"):
             with self.subTest(table=table):
                 incomplete = self.checkpoint()
                 del incomplete["data"][table]
@@ -194,8 +195,8 @@ class CurrentSchemaSnapshotTest(unittest.TestCase):
 
     def test_missing_extra_or_reordered_migration_rejects_snapshot(self):
         for history in (
-            [{"version": str(number), "success": True} for number in range(1, 16)],
-            [{"version": str(number), "success": True} for number in range(1, 18)],
+            [{"version": str(number), "success": True} for number in range(1, 17)],
+            [{"version": str(number), "success": True} for number in range(1, 19)],
             list(reversed(self.checkpoint()["history"])),
         ):
             with self.subTest(history=history):

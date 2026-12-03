@@ -34,7 +34,8 @@ TABLES = (
     "tms_execution", "tms_execution_command", "tms_execution_event",
     "tms_execution_event_evidence", "tms_execution_evidence",
     "tms_execution_evidence_command", "tms_execution_evidence_object",
-    "tms_idempotency", "tms_resource_reservation", "tms_task_dispatch", "tom_order",
+    "tms_idempotency", "tms_production_dispatch_command", "tms_reassignment_approval_binding",
+    "tms_resource_reservation", "tms_task_dispatch", "tom_order",
     "tom_order_closure", "tom_order_closure_command", "tom_order_closure_task",
     "transport_task", "upms_account", "upms_audit", "upms_lock",
 )
@@ -412,7 +413,7 @@ def _validate_snapshot(value: Any) -> None:
     history = value.get("history")
     _require(isinstance(history, list))
     versions = [row.get("version") for row in history if row.get("version") is not None]
-    _require(versions == [str(number) for number in range(1, 17)])
+    _require(versions == [str(number) for number in range(1, 18)])
     _require(all(row.get("success") is True for row in history))
     for field in ("accounts", "audit"):
         _require(isinstance(value.get(field), dict))

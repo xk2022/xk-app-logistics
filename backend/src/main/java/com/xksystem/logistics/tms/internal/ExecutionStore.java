@@ -19,6 +19,7 @@ class ExecutionStore {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     ExecutionStore(JdbcTemplate jdbc,JsonMapper json){this.jdbc=jdbc;this.json=json;}
+    boolean usesDataSource(javax.sql.DataSource source){return jdbc.getDataSource()==source;}
     ExecutionDtos.View view(UUID assignmentId) {
         var rows=jdbc.queryForList("SELECT phase,version,departed_at FROM logistics.tms_execution WHERE assignment_id=?",assignmentId);
         if(rows.isEmpty())return ExecutionDtos.View.waiting();

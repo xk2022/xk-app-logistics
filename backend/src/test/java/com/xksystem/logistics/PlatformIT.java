@@ -63,8 +63,8 @@ class PlatformIT {
                         "tms_execution_evidence_object", "tms_execution_event_evidence", "tms_execution_evidence_command",
                         "tms_exception", "tms_exception_event", "tms_exception_command", "tms_exception_supplement_request",
                         "tms_exception_supplement_evidence", "tms_exception_event_evidence", "tms_completion", "tms_completion_command",
-                        "tms_completion_confirmation", "tms_completion_confirmation_command", "tom_order_closure", "tom_order_closure_task", "tom_order_closure_command", "tms_exception_approval", "tms_exception_approval_consumption");
-        assertThat(jdbc.queryForObject("select count(*) from pg_tables where schemaname='logistics'", Long.class)).isEqualTo(49);
+                        "tms_completion_confirmation", "tms_completion_confirmation_command", "tom_order_closure", "tom_order_closure_task", "tom_order_closure_command", "tms_exception_approval", "tms_exception_approval_consumption", "tms_production_dispatch_command", "tms_reassignment_approval_binding");
+        assertThat(jdbc.queryForObject("select count(*) from pg_tables where schemaname='logistics'", Long.class)).isEqualTo(51);
         assertThat(jdbc.queryForObject("select count(*) from logistics.upms_account", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from logistics.upms_audit", Long.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from logistics.upms_lock where id=1", Long.class)).isEqualTo(1);
@@ -82,7 +82,7 @@ class PlatformIT {
         assertThat(jdbc.queryForObject("select version from logistics.flyway_schema_history where success and version = '8'", String.class)).isEqualTo("8");
         assertThat(jdbc.queryForObject("select version from logistics.flyway_schema_history where success and version = '9'", String.class)).isEqualTo("9");
         assertThat(jdbc.queryForList("select version from logistics.flyway_schema_history where success and version is not null order by installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17");
         assertThat(jdbc.queryForList("select code from logistics.adm_dict_category order by sort_order", String.class))
                 .containsExactly("ORDER_TYPE", "CONTAINER_TYPE", "TASK_KIND", "VEHICLE_TYPE", "DRIVER_LICENSE_TYPE");
         assertThat(jdbc.queryForList("select code from logistics.adm_dict_item order by sort_order", String.class))
@@ -95,7 +95,7 @@ class PlatformIT {
                 "tms_execution_evidence_object", "tms_execution_event_evidence", "tms_execution_evidence_command",
                 "tms_exception", "tms_exception_event", "tms_exception_command", "tms_exception_supplement_request",
                 "tms_exception_supplement_evidence", "tms_exception_event_evidence", "tms_completion", "tms_completion_command",
-                "tms_completion_confirmation", "tms_completion_confirmation_command", "tom_order_closure", "tom_order_closure_task", "tom_order_closure_command", "tms_exception_approval", "tms_exception_approval_consumption"}) {
+                "tms_completion_confirmation", "tms_completion_confirmation_command", "tom_order_closure", "tom_order_closure_task", "tom_order_closure_command", "tms_exception_approval", "tms_exception_approval_consumption", "tms_production_dispatch_command", "tms_reassignment_approval_binding"}) {
             assertThat(jdbc.queryForObject("select count(*) from logistics." + table, Long.class)).isZero();
         }
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
@@ -211,6 +211,86 @@ class PlatformIT {
         } finally {
             jdbc.execute("DROP DATABASE " + databaseName + " WITH (FORCE)");
         }
+    }
+
+    @Test
+    void upgradesV16ToV17PreservingNonemptyLegacyColumnsRowsAndMigrationChecksumsWithoutPolicySeeds() throws Exception {
+        String databaseName = "xk_production_dispatch_upgrade_test";
+        jdbc.execute("CREATE DATABASE " + databaseName);
+        String url = postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/" + databaseName);
+        try {
+            Flyway v15 = Flyway.configure().dataSource(url, postgres.getUsername(), postgres.getPassword())
+                    .schemas("logistics").defaultSchema("logistics").target("15").load();
+            assertThat(v15.migrate().migrationsExecuted).isEqualTo(15);
+            // Reuse the explicit synthetic migration fixture; these rows are not D05 authorization or execution evidence.
+            var fixture = seedV15ApprovalUpgradeHistory(url);
+            Flyway v16 = Flyway.configure().dataSource(url, postgres.getUsername(), postgres.getPassword())
+                    .schemas("logistics").defaultSchema("logistics").target("16").load();
+            assertThat(v16.migrate().migrationsExecuted).isEqualTo(1);
+            var database = new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
+                    url, postgres.getUsername(), postgres.getPassword()));
+            assertThat(v16.validateWithResult().validationSuccessful).isTrue();
+            var oldTables = database.queryForList("SELECT tablename FROM pg_tables WHERE schemaname='logistics' "
+                    + "AND tablename <> 'flyway_schema_history' ORDER BY tablename", String.class);
+            assertThat(oldTables).hasSize(48);
+            var originalRows = new java.util.LinkedHashMap<String, String>();
+            for (String table : oldTables) {
+                assertThat(table).matches("[a-z_]+");
+                originalRows.put(table, allRowsSha256(database, table));
+            }
+            var originalColumns = legacyColumnCatalog(database, oldTables);
+            var originalMigrations = database.queryForList("SELECT version,checksum FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL ORDER BY installed_rank");
+            assertThat(originalMigrations).hasSize(16);
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval", Long.class)).isEqualTo(2);
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval_consumption", Long.class)).isEqualTo(1);
+            assertThat(database.queryForObject("SELECT source_snapshot_sha256 FROM logistics.tms_exception_approval_consumption "
+                    + "WHERE approval_id=?", String.class, fixture.consumedApproval())).isNull();
+
+            Flyway upgrade = Flyway.configure().dataSource(url, postgres.getUsername(), postgres.getPassword())
+                    .schemas("logistics").defaultSchema("logistics").target("17").load();
+            assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
+            assertThat(upgrade.migrate().migrationsExecuted).isZero();
+            for (var original : originalRows.entrySet()) {
+                assertThat(allRowsSha256(database, original.getKey()))
+                        .as("V17 preserves every original V16 row and column value in %s", original.getKey())
+                        .isEqualTo(original.getValue());
+            }
+            assertThat(legacyColumnCatalog(database, oldTables)).as("All original V16 column definitions remain unchanged")
+                    .isEqualTo(originalColumns);
+            assertThat(database.queryForList("SELECT version,checksum FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL AND version::int <= 16 ORDER BY installed_rank"))
+                    .isEqualTo(originalMigrations);
+            assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
+                    .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 17).mapToObj(Integer::toString).toList());
+            assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(51);
+            assertThat(database.queryForList("SELECT tablename FROM pg_tables WHERE schemaname='logistics' "
+                    + "AND tablename <> 'flyway_schema_history' ORDER BY tablename", String.class))
+                    .containsExactlyInAnyOrderElementsOf(java.util.stream.Stream.concat(oldTables.stream(),
+                            java.util.stream.Stream.of("tms_production_dispatch_command", "tms_reassignment_approval_binding")).toList());
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_production_dispatch_command", Long.class)).isZero();
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_reassignment_approval_binding", Long.class)).isZero();
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.adm_parameter_definition", Long.class)).isZero();
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.adm_parameter", Long.class)).isZero();
+            assertThat(database.queryForObject("SELECT source_snapshot_sha256 FROM logistics.tms_exception_approval_consumption "
+                    + "WHERE approval_id=?", String.class, fixture.consumedApproval())).isNull();
+            System.out.printf("SYNTHETIC_MIGRATION_FIXTURE_NOT_AUTHORIZATION V16_V17 preservedBusinessTables=%d "
+                    + "priorMigrationChecksums=%d approvalRows=2 consumptionRows=1 newCommandRows=0 replacementBindings=0%n",
+                    oldTables.size(), originalMigrations.size());
+        } finally {
+            jdbc.execute("DROP DATABASE " + databaseName + " WITH (FORCE)");
+        }
+    }
+
+    private static java.util.List<java.util.Map<String, Object>> legacyColumnCatalog(
+            JdbcTemplate database, java.util.List<String> legacyTables) {
+        return database.queryForList("SELECT table_name,column_name,ordinal_position,column_default,is_nullable,data_type,"
+                + "udt_schema,udt_name,character_maximum_length,numeric_precision,numeric_scale,datetime_precision,"
+                + "collation_name,is_identity,identity_generation,is_generated,generation_expression "
+                + "FROM information_schema.columns WHERE table_schema='logistics' ORDER BY table_name,ordinal_position")
+                .stream().filter(column -> legacyTables.contains(column.get("table_name"))).toList();
     }
 
     private static String legacyApprovalConsumptionSha256(JdbcTemplate database) {
@@ -1797,7 +1877,7 @@ class PlatformIT {
     private void verifiesMigratedTaskThroughHttps(JdbcTemplate database, String url, JsonNode accepted,
             java.util.UUID actor, String adminPassword, java.util.Map<String, String> tableOrders,
             java.util.Map<String, String> beforeMigration) throws Exception {
-        // The caller has completed the historical V8->V9 proof. Current runtime compatibility separately applies V10 through V16.
+        // The caller has completed the historical V8->V9 proof. Current runtime compatibility separately applies V10 through V17.
         assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(27);
         assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
                 .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
@@ -1818,9 +1898,9 @@ class PlatformIT {
         application.addInitializers(context -> context.getEnvironment().getPropertySources().addFirst(
                 new org.springframework.core.env.MapPropertySource("isolated-upgrade-https", properties)));
         try (var runtime = application.run()) {
-            assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(49);
+            assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(51);
             assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17");
             assertThat(runtime.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
             assertNoExecutionRows(database);
             assertNoEvidenceRows(database);
@@ -1828,7 +1908,7 @@ class PlatformIT {
             assertNoCompletionFacts(database);
             assertNoManagementClosureFacts(database);
             v9DomainTableOrders().forEach((table, ordering) -> assertThat(preservedDomainDigest(database, table, ordering))
-                    .as("Current runtime's automatic V10-V16 migrations preserve every original V9 column in %s", table).isEqualTo(beforeRuntime.get(table)));
+                    .as("Current runtime's automatic V10-V17 migrations preserve every original V9 column in %s", table).isEqualTo(beforeRuntime.get(table)));
             assertThat(tableDigest(database, "flyway_schema_history", "installed_rank", " WHERE installed_rank<=" + historyPrefix)).isEqualTo(oldHistory);
             assertThat(runtime.getBeansOfType(java.time.Clock.class)).containsOnlyKeys("clock");
             assertThat(runtime.getBeansOfType(com.xksystem.logistics.support.MutableTestClock.class)).isEmpty();
