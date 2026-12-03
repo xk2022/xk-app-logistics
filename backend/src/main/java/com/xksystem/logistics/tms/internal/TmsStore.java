@@ -21,6 +21,12 @@ class TmsStore {
     record JsonValue(Object value) {}
     private final JdbcTemplate jdbc;private final JsonMapper json;
     TmsStore(JdbcTemplate jdbc,JsonMapper json){this.jdbc=jdbc;this.json=json;}
+    /** Fingerprints the exact writer JSON bytes; TOM text must not be decoded by PostgreSQL. */
+    String sourceSnapshotDigest(TaskQueries.Source source){
+        Objects.requireNonNull(source);
+        try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(jsonText(source).getBytes(StandardCharsets.UTF_8)));}
+        catch(NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+    }
     void index(List<TaskQueries.Seed> seeds){for(var seed:seeds)jdbc.update("INSERT INTO logistics.tms_task_dispatch(task_id,order_id,company_scope,order_no,task_no,source_order_version,generation) VALUES (?,?,?,?,?,?,0) ON CONFLICT(task_id) DO NOTHING",seed.taskId(),seed.orderId(),SCOPE,seed.orderNo(),seed.taskNo(),seed.sourceOrderVersion());}
     Anchor anchor(UUID task,boolean lock){var rows=jdbc.queryForList("SELECT * FROM logistics.tms_task_dispatch WHERE task_id=? AND company_scope=?"+(lock?" FOR UPDATE":""),task,SCOPE);if(rows.isEmpty())throw TmsFailure.missing();return anchor(rows.getFirst());}
     private Anchor anchor(Map<String,Object> row){return new Anchor(id(row,"task_id"),id(row,"order_id"),str(row,"order_no"),str(row,"task_no"),number(row,"source_order_version"),number(row,"generation"));}
@@ -78,7 +84,8 @@ class TmsStore {
     boolean tryKey(UUID actor,String path,String key){try{byte[] digest=MessageDigest.getInstance("SHA-256").digest((SCOPE+"\n"+actor+"\nPOST\n"+path+"\n"+key).getBytes(StandardCharsets.UTF_8));return Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(?)",Boolean.class,ByteBuffer.wrap(digest).getLong()));}catch(NoSuchAlgorithmException failure){throw new IllegalStateException(failure);}}
     Optional<Replay> replay(UUID actor,String path,String key){var rows=jdbc.queryForList("SELECT request_hash,task_id,original_data::text FROM logistics.tms_idempotency WHERE company_scope=? AND actor_id=? AND http_method='POST' AND canonical_path=? AND idempotency_key=?",SCOPE,actor,path,key);return rows.isEmpty()?Optional.empty():Optional.of(new Replay(str(rows.getFirst(),"request_hash"),id(rows.getFirst(),"task_id"),decoded(rows.getFirst(),"original_data",TmsDtos.CommandResult.class)));}
     void remember(UUID actor,String path,String key,String hash,TmsDtos.CommandResult result,Instant now){var row=new LinkedHashMap<String,Object>();row.put("id",UUID.randomUUID());row.put("company_scope",SCOPE);row.put("actor_id",actor);row.put("http_method","POST");row.put("canonical_path",path);row.put("idempotency_key",key);row.put("request_hash",hash);row.put("task_id",result.taskId());row.put("original_status",200);row.put("original_data",new JsonValue(result));row.put("created_at",timestamp(now));insert("tms_idempotency",row);}
-    private void insert(String table,LinkedHashMap<String,Object> row){var slots=new ArrayList<String>();var values=new ArrayList<Object>();row.values().forEach(value->{slots.add(value instanceof JsonValue?"CAST(? AS json)":"?");values.add(value instanceof JsonValue j?json.writeValueAsString(j.value()):value);});if(jdbc.update("INSERT INTO logistics."+table+" ("+String.join(",",row.keySet())+") VALUES ("+String.join(",",slots)+")",values.toArray())!=1)throw new IllegalStateException("TMS insert failed");}
+    private String jsonText(Object value){return json.writeValueAsString(value);}
+    private void insert(String table,LinkedHashMap<String,Object> row){var slots=new ArrayList<String>();var values=new ArrayList<Object>();row.values().forEach(value->{slots.add(value instanceof JsonValue?"CAST(? AS json)":"?");values.add(value instanceof JsonValue j?jsonText(j.value()):value);});if(jdbc.update("INSERT INTO logistics."+table+" ("+String.join(",",row.keySet())+") VALUES ("+String.join(",",slots)+")",values.toArray())!=1)throw new IllegalStateException("TMS insert failed");}
     private <T>T decoded(Map<String,Object> row,String key,Class<T> type){String value=str(row,key);return value==null?null:json.readValue(value,type);}
     private static String literal(String value){return value.replace("\\","\\\\").replace("%","\\%").replace("_","\\_");}
     private static UUID id(Map<String,Object> row,String key){Object value=row.get(key);return value==null?null:value instanceof UUID uuid?uuid:UUID.fromString(value.toString());}

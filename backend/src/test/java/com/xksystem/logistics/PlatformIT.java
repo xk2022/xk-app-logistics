@@ -1,6 +1,7 @@
 package com.xksystem.logistics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -81,7 +82,7 @@ class PlatformIT {
         assertThat(jdbc.queryForObject("select version from logistics.flyway_schema_history where success and version = '8'", String.class)).isEqualTo("8");
         assertThat(jdbc.queryForObject("select version from logistics.flyway_schema_history where success and version = '9'", String.class)).isEqualTo("9");
         assertThat(jdbc.queryForList("select version from logistics.flyway_schema_history where success and version is not null order by installed_rank", String.class))
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
         assertThat(jdbc.queryForList("select code from logistics.adm_dict_category order by sort_order", String.class))
                 .containsExactly("ORDER_TYPE", "CONTAINER_TYPE", "TASK_KIND", "VEHICLE_TYPE", "DRIVER_LICENSE_TYPE");
         assertThat(jdbc.queryForList("select code from logistics.adm_dict_item order by sort_order", String.class))
@@ -144,6 +145,176 @@ class PlatformIT {
         } finally {
             jdbc.execute("DROP DATABASE " + databaseName + " WITH (FORCE)");
         }
+    }
+
+    @Test
+    void upgradesV15ToV16PreservingNonemptyApprovalHistoryWithoutDigestBackfill() throws Exception {
+        String databaseName = "xk_approval_source_digest_upgrade_test";
+        jdbc.execute("CREATE DATABASE " + databaseName);
+        String url = postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/" + databaseName);
+        try {
+            Flyway previous = Flyway.configure().dataSource(url, postgres.getUsername(), postgres.getPassword())
+                    .schemas("logistics").defaultSchema("logistics").target("15").load();
+            assertThat(previous.migrate().migrationsExecuted).isEqualTo(15);
+            var database = new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
+                    url, postgres.getUsername(), postgres.getPassword()));
+            var fixture = seedV15ApprovalUpgradeHistory(url);
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval", Long.class)).isEqualTo(2);
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval_consumption", Long.class)).isEqualTo(1);
+            var oldTables = database.queryForList("SELECT tablename FROM pg_tables WHERE schemaname='logistics' "
+                    + "AND tablename <> 'flyway_schema_history' ORDER BY tablename", String.class);
+            assertThat(oldTables).hasSize(48);
+            var before = new java.util.LinkedHashMap<String, String>();
+            for (String table : oldTables) {
+                assertThat(table).matches("[a-z_]+");
+                before.put(table, table.equals("tms_exception_approval_consumption")
+                        ? legacyApprovalConsumptionSha256(database) : allRowsSha256(database, table));
+            }
+            var originalMigrations = database.queryForList("SELECT version,checksum FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL ORDER BY installed_rank");
+            assertThat(originalMigrations).hasSize(15);
+
+            Flyway upgrade = Flyway.configure().dataSource(url, postgres.getUsername(), postgres.getPassword())
+                    .schemas("logistics").defaultSchema("logistics").target("16").load();
+            assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(upgrade.validateWithResult().validationSuccessful).isTrue();
+            assertThat(upgrade.migrate().migrationsExecuted).isZero();
+            for (var original : before.entrySet()) {
+                String after = original.getKey().equals("tms_exception_approval_consumption")
+                        ? legacyApprovalConsumptionSha256(database) : allRowsSha256(database, original.getKey());
+                assertThat(after).as("V16 preserves every original V15 column in %s", original.getKey())
+                        .isEqualTo(original.getValue());
+            }
+            assertThat(database.queryForList("SELECT version,checksum FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL AND version::int <= 15 ORDER BY installed_rank"))
+                    .isEqualTo(originalMigrations);
+            assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history "
+                    + "WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
+                    .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 16).mapToObj(Integer::toString).toList());
+            assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(49);
+            assertThat(database.queryForObject("SELECT source_snapshot_sha256 FROM logistics.tms_exception_approval_consumption "
+                    + "WHERE approval_id=?", String.class, fixture.consumedApproval())).isNull();
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval_consumption "
+                    + "WHERE source_snapshot_sha256 IS NOT NULL", Long.class)).isZero();
+            assertThatThrownBy(() -> database.update("UPDATE logistics.tms_exception_approval_consumption "
+                    + "SET source_snapshot_sha256=? WHERE approval_id=?", "a".repeat(64), fixture.consumedApproval()))
+                    .hasStackTraceContaining("immutable");
+            assertThatThrownBy(() -> database.update("INSERT INTO logistics.tms_exception_approval_consumption "
+                    + "(approval_id,assignment_id,actor_id,consumed_at) VALUES (?,?,?,?)", fixture.unusedApproval(),
+                    java.util.UUID.randomUUID(), fixture.actor(), fixture.consumedAt()))
+                    .hasStackTraceContaining("trusted source fingerprint");
+            assertThat(legacyApprovalConsumptionSha256(database)).isEqualTo(before.get("tms_exception_approval_consumption"));
+            assertThat(database.queryForObject("SELECT count(*) FROM logistics.tms_exception_approval_consumption", Long.class)).isEqualTo(1);
+            System.out.printf("SYNTHETIC_TEST_ONLY V15_V16 preservedBusinessTables=%d priorMigrationChecksums=%d "
+                    + "approvalRows=2 consumptionRows=1 sourceDigestBackfills=0 missingDigestNewInsertRejected=true%n",
+                    oldTables.size(), originalMigrations.size());
+        } finally {
+            jdbc.execute("DROP DATABASE " + databaseName + " WITH (FORCE)");
+        }
+    }
+
+    private static String legacyApprovalConsumptionSha256(JdbcTemplate database) {
+        return database.queryForObject("SELECT encode(sha256(convert_to(coalesce(string_agg(payload,E'\\n' ORDER BY payload),''),'UTF8')),'hex') "
+                + "FROM (SELECT row_to_json(t)::text AS payload FROM (SELECT approval_id,assignment_id,actor_id,consumed_at "
+                + "FROM logistics.tms_exception_approval_consumption) t) rows", String.class);
+    }
+
+    private record ApprovalUpgradeFixture(java.util.UUID consumedApproval, java.util.UUID unusedApproval,
+                                           java.util.UUID actor, OffsetDateTime consumedAt) {}
+
+    /** New synthetic migration fixture, not a historical execution or a production approval. V15 proofs are enforced at commit. */
+    private ApprovalUpgradeFixture seedV15ApprovalUpgradeHistory(String url) throws Exception {
+        var actor = java.util.UUID.randomUUID();
+        var customer = java.util.UUID.randomUUID();
+        var order = java.util.UUID.randomUUID();
+        var item = java.util.UUID.randomUUID();
+        var task = java.util.UUID.randomUUID();
+        var driver = java.util.UUID.randomUUID();
+        var vehicle = java.util.UUID.randomUUID();
+        var type = java.util.UUID.randomUUID();
+        var assignmentId = java.util.UUID.randomUUID();
+        var consumedApproval = java.util.UUID.randomUUID();
+        var unusedApproval = java.util.UUID.randomUUID();
+        var at = OffsetDateTime.parse("2026-11-25T00:00:00Z");
+        String taskNo = "SYNTHETIC_V15_" + task;
+        String orderNo = "SYNTHETIC_V15_" + order;
+        var driverSnapshot = new com.xksystem.logistics.tms.TmsDtos.DriverSnapshot(driver, "SYNTHETIC_V15_DRIVER", "SYNTHETIC_TEST_ONLY", 0);
+        var vehicleSnapshot = new com.xksystem.logistics.tms.TmsDtos.VehicleSnapshot(vehicle, "SYNTHETIC-V15", type,
+                "SYNTHETIC_V15_MAIN", "SYNTHETIC_TEST_ONLY", 0);
+        var source = new com.xksystem.logistics.tom.TaskQueries.Source(task, taskNo, order, orderNo, "LOCAL", 0,
+                new com.xksystem.logistics.tom.TaskQueries.Item("CARGO", null, null, 1, "1", null),
+                "SYNTHETIC_TASK", "SYNTHETIC_PICKUP", "SYNTHETIC_ADDRESS", "SYNTHETIC_DELIVERY", "SYNTHETIC_ADDRESS",
+                null, null, null, true);
+        var driverReservation = java.util.UUID.randomUUID();
+        var vehicleReservation = java.util.UUID.randomUUID();
+        var reservations = java.util.List.of(
+                new com.xksystem.logistics.tms.TmsDtos.Reservation(driverReservation, com.xksystem.logistics.tms.ResourceKind.DRIVER,
+                        com.xksystem.logistics.tms.ResourcePosition.DRIVER, driver, at.toInstant(), null, null),
+                new com.xksystem.logistics.tms.TmsDtos.Reservation(vehicleReservation, com.xksystem.logistics.tms.ResourceKind.VEHICLE,
+                        com.xksystem.logistics.tms.ResourcePosition.MAIN, vehicle, at.toInstant(), null, null));
+        var event = new com.xksystem.logistics.tms.TmsDtos.Event(java.util.UUID.randomUUID(), "ASSIGNED", assignmentId, null,
+                0, 1, actor, at.toInstant(), null);
+        var assignment = new com.xksystem.logistics.tms.TmsDtos.Assignment(assignmentId, task, order, "ASSIGNED", 0, 1, null,
+                driverSnapshot, vehicleSnapshot, null, source, com.xksystem.logistics.tms.PolicyMode.SYNTHETIC_TEST_ONLY,
+                actor, at.toInstant(), null, null, null, null, null, reservations, java.util.List.of(event));
+        var dispatch = new com.xksystem.logistics.tms.TmsDtos.CommandResult(task, 1, assignment);
+        try (var connection = java.sql.DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword())) {
+            connection.setAutoCommit(false);
+            var transaction = new JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true));
+            transaction.setQueryTimeout(10);
+            try {
+                transaction.update("INSERT INTO logistics.upms_account(id,username,display_name,role,enabled,must_change_password,"
+                        + "password_hash,auth_version,version,created_at,updated_at) VALUES (?,'synthetic-v15-upgrade-admin',"
+                        + "'SYNTHETIC_TEST_ONLY','ADMIN',true,false,'SYNTHETIC_TEST_ONLY_NON_LOGIN_PLACEHOLDER',0,0,?,?)", actor, at, at);
+                transaction.update("INSERT INTO logistics.adm_dict_item(id,category_id,code,label,enabled,sort_order,read_only,version,created_at,updated_at) "
+                        + "SELECT ?,id,'SYNTHETIC_V15_MAIN','SYNTHETIC_TEST_ONLY',true,1,false,0,?,? FROM logistics.adm_dict_category WHERE code='VEHICLE_TYPE'",
+                        type, at, at);
+                transaction.update("INSERT INTO logistics.crm_customer(id,customer_code,name,enabled,version,created_at,updated_at,created_by,updated_by) "
+                        + "VALUES (?,'SYNTHETIC_V15_UPGRADE','SYNTHETIC_TEST_ONLY',true,0,?,?,?,?)", customer, at, at, actor, actor);
+                transaction.update("INSERT INTO logistics.order_core(id,company_scope,order_no,lifecycle_status,created_at,updated_at,created_by,updated_by) "
+                        + "VALUES (?,'SINGLE_COMPANY',?,'OPEN',?,?,?,?)", order, orderNo, at, at, actor, actor);
+                transaction.update("INSERT INTO logistics.tom_order(order_id,order_type,customer_id,customer_name,acceptance_status,version,shipping_present,created_at,updated_at,created_by,updated_by) "
+                        + "VALUES (?,'LOCAL',?,'SYNTHETIC_TEST_ONLY','ACCEPTED',0,false,?,?,?,?)", order, customer, at, at, actor, actor);
+                transaction.update("INSERT INTO logistics.cargo_item(id,order_id,client_ref,input_position,sequence,item_kind,package_qty,gross_weight,created_at,updated_at,created_by,updated_by) "
+                        + "VALUES (?,?,'synthetic_v15_item',0,1,'CARGO',1,1,?,?,?,?)", item, order, at, at, actor, actor);
+                transaction.update("INSERT INTO logistics.transport_task(id,task_no,order_id,item_id,client_ref,input_position,task_kind,pickup_name,pickup_address,delivery_name,delivery_address,contact_present,required_task,created_at,updated_at,created_by,updated_by) "
+                        + "VALUES (?,?,?,?,'synthetic_v15_task',0,?,?,?,?,?,false,true,?,?,?,?)", task, taskNo, order, item,
+                        "SYNTHETIC_TASK".getBytes(java.nio.charset.StandardCharsets.UTF_8), "SYNTHETIC_PICKUP".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        "SYNTHETIC_ADDRESS".getBytes(java.nio.charset.StandardCharsets.UTF_8), "SYNTHETIC_DELIVERY".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        "SYNTHETIC_ADDRESS".getBytes(java.nio.charset.StandardCharsets.UTF_8), at, at, actor, actor);
+                transaction.update("INSERT INTO logistics.fms_driver(id,driver_code,name,employment_status,duty_status,version,created_at,created_by,updated_at,updated_by) "
+                        + "VALUES (?,'SYNTHETIC_V15_DRIVER','SYNTHETIC_TEST_ONLY','ACTIVE','ON_DUTY',0,?,?,?,?)", driver, at, actor, at, actor);
+                transaction.update("INSERT INTO logistics.fms_vehicle(id,plate_no,vehicle_type_id,capacity_ton,administrative_status,version,created_at,created_by,updated_at,updated_by) "
+                        + "VALUES (?,'SYNTHETIC-V15',?,1,'AVAILABLE',0,?,?,?,?)", vehicle, type, at, actor, at, actor);
+                transaction.update("INSERT INTO logistics.tms_task_dispatch(task_id,order_id,company_scope,order_no,task_no,source_order_version,generation) "
+                        + "VALUES (?,?,'SINGLE_COMPANY',?,?,0,1)", task, order, orderNo, taskNo);
+                for (var approval : java.util.List.of(consumedApproval, unusedApproval))
+                    transaction.update("INSERT INTO logistics.tms_exception_approval(id,company_scope,task_id,expected_generation,source_order_version,"
+                            + "driver_id,driver_version,main_vehicle_id,main_vehicle_version,trailer_id,trailer_version,policy_version,policy_digest,"
+                            + "rules_json,reason,approver_id,approver_auth_version,designation_version,whitelist_version,approved_at,expires_at,payload_digest) "
+                            + "VALUES (?,'SINGLE_COMPANY',?,0,0,?,0,?,0,NULL,NULL,'SYNTHETIC_V15_UPGRADE',?,'[\"SYNTHETIC_TEST_ONLY_INTERNAL_RULE\"]'::jsonb,"
+                            + "'SYNTHETIC_MIGRATION_FIXTURE_NOT_AUTHORIZATION',?,0,'SYNTHETIC_V15_DESIGNATION','SYNTHETIC_V15_WHITELIST',?,?,?)",
+                            approval, task, driver, vehicle, "a".repeat(64), actor, at.minusHours(1), at.plusHours(1), "a".repeat(64));
+                transaction.update("INSERT INTO logistics.tms_assignment(id,task_id,order_id,status,version,assigned_generation,driver_id,main_vehicle_id,"
+                        + "driver_snapshot,main_vehicle_snapshot,source_snapshot,policy_mode,assigned_by,assigned_at) "
+                        + "VALUES (?,?,?,'ASSIGNED',0,1,?,?,?::json,?::json,?::json,'SYNTHETIC_TEST_ONLY',?,?)", assignmentId, task, order, driver, vehicle,
+                        json.writeValueAsString(driverSnapshot), json.writeValueAsString(vehicleSnapshot), json.writeValueAsString(source), actor, at);
+                transaction.update("INSERT INTO logistics.tms_resource_reservation(id,assignment_id,driver_id,position,acquired_at) VALUES (?,?,?,'DRIVER',?)",
+                        driverReservation, assignmentId, driver, at);
+                transaction.update("INSERT INTO logistics.tms_resource_reservation(id,assignment_id,vehicle_id,position,acquired_at) VALUES (?,?,?,'MAIN',?)",
+                        vehicleReservation, assignmentId, vehicle, at);
+                transaction.update("INSERT INTO logistics.tms_dispatch_event(id,task_id,action,assignment_id,from_generation,to_generation,actor_id,occurred_at,snapshot) "
+                        + "VALUES (?,?,'ASSIGNED',?,0,1,?,?,?::json)", event.id(), task, assignmentId, actor, at,
+                        json.writeValueAsString(dispatch));
+                transaction.update("INSERT INTO logistics.tms_exception_approval_consumption(approval_id,assignment_id,actor_id,consumed_at) VALUES (?,?,?,?)",
+                        consumedApproval, assignmentId, actor, at);
+                connection.commit();
+            } catch (Exception | Error failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+        return new ApprovalUpgradeFixture(consumedApproval, unusedApproval, actor, at);
     }
 
     private static String allRowsSha256(JdbcTemplate database, String table) {
@@ -1626,7 +1797,7 @@ class PlatformIT {
     private void verifiesMigratedTaskThroughHttps(JdbcTemplate database, String url, JsonNode accepted,
             java.util.UUID actor, String adminPassword, java.util.Map<String, String> tableOrders,
             java.util.Map<String, String> beforeMigration) throws Exception {
-        // The caller has completed the historical V8->V9 proof. Current runtime compatibility separately applies V10 through V15.
+        // The caller has completed the historical V8->V9 proof. Current runtime compatibility separately applies V10 through V16.
         assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(27);
         assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
                 .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
@@ -1649,7 +1820,7 @@ class PlatformIT {
         try (var runtime = application.run()) {
             assertThat(database.queryForObject("SELECT count(*) FROM pg_tables WHERE schemaname='logistics'", Long.class)).isEqualTo(49);
             assertThat(database.queryForList("SELECT version FROM logistics.flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank", String.class))
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16");
             assertThat(runtime.getBean(Flyway.class).validateWithResult().validationSuccessful).isTrue();
             assertNoExecutionRows(database);
             assertNoEvidenceRows(database);
@@ -1657,7 +1828,7 @@ class PlatformIT {
             assertNoCompletionFacts(database);
             assertNoManagementClosureFacts(database);
             v9DomainTableOrders().forEach((table, ordering) -> assertThat(preservedDomainDigest(database, table, ordering))
-                    .as("Current runtime's automatic V10-V15 migrations preserve every original V9 column in %s", table).isEqualTo(beforeRuntime.get(table)));
+                    .as("Current runtime's automatic V10-V16 migrations preserve every original V9 column in %s", table).isEqualTo(beforeRuntime.get(table)));
             assertThat(tableDigest(database, "flyway_schema_history", "installed_rank", " WHERE installed_rank<=" + historyPrefix)).isEqualTo(oldHistory);
             assertThat(runtime.getBeansOfType(java.time.Clock.class)).containsOnlyKeys("clock");
             assertThat(runtime.getBeansOfType(com.xksystem.logistics.support.MutableTestClock.class)).isEmpty();

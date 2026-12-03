@@ -39,6 +39,7 @@ public final class ExceptionApprovalService {
     private final DriverQueries drivers;
     private final VehicleQueries vehicles;
     private final TaskQueries tasks;
+    private final TmsStore dispatchStore;
     private final ExceptionApprovalPolicy policy;
     private final Clock clock;
     private final JsonMapper json=new JsonMapper();
@@ -53,7 +54,7 @@ public final class ExceptionApprovalService {
     public ExceptionApprovalService(JdbcTemplate jdbc, PlatformTransactionManager manager,
                                     UpmsAuthorization authorization, DriverQueries drivers,
                                     VehicleQueries vehicles, TaskQueries tasks,
-                                    ExceptionApprovalPolicy policy, Clock clock) {
+                                    ExceptionApprovalPolicy policy, Clock clock, TmsStore dispatchStore) {
         this.jdbc=Objects.requireNonNull(jdbc);
         if (!(manager instanceof JpaTransactionManager jpa) || jpa.getDataSource()==null
             || jpa.getDataSource()!=jdbc.getDataSource())
@@ -65,6 +66,7 @@ public final class ExceptionApprovalService {
         this.drivers=Objects.requireNonNull(drivers);
         this.vehicles=Objects.requireNonNull(vehicles);
         this.tasks=Objects.requireNonNull(tasks);
+        this.dispatchStore=Objects.requireNonNull(dispatchStore);
         this.policy=Objects.requireNonNull(policy);
         this.clock=Objects.requireNonNull(clock);
     }
@@ -117,7 +119,7 @@ public final class ExceptionApprovalService {
             || !Objects.equals(hint.whitelistVersion(),current.whitelistVersion())) throw deny("CONTEXT_MISMATCH");
         if (!hint.context().equals(context)) throw deny("CONTEXT_MISMATCH");
         requireRules(current,hint.rules());
-        freshFacts(context,current,hint.rules());
+        var source=freshFacts(context,current,hint.rules());
         var approval=load(approvalId,true);
         if (!approval.equals(hint) || !digest(approval).equals(approval.payloadDigest())) throw deny("APPROVAL_TAMPERED");
         // Time is read after all lock waits; [approvedAt, expiresAt) excludes the exact expiry instant.
@@ -132,8 +134,8 @@ public final class ExceptionApprovalService {
             throw deny("INVALID_ASSIGNMENT_WITNESS");
         jdbc.update("""
             INSERT INTO logistics.tms_exception_approval_consumption
-                (approval_id,assignment_id,actor_id,consumed_at) VALUES (?,?,?,?)
-            """,approvalId,plannedAssignmentId,actor.id(),Timestamp.from(consumed));
+                (approval_id,assignment_id,actor_id,consumed_at,source_snapshot_sha256) VALUES (?,?,?,?,?)
+            """,approvalId,plannedAssignmentId,actor.id(),Timestamp.from(consumed),dispatchStore.sourceSnapshotDigest(source));
         return new Consumption(approvalId,plannedAssignmentId,actor.id(),consumed);
     }
 
@@ -182,7 +184,7 @@ public final class ExceptionApprovalService {
         for (String rule:requested)
             if (snapshot.whitelist().get(rule)!=RuleClass.INTERNAL) throw deny("RULE_NOT_APPROVED");
     }
-    private void freshFacts(Context context,Snapshot current,Set<String> requested) {
+    private TaskQueries.Source freshFacts(Context context,Snapshot current,Set<String> requested) {
         var driver=drivers.lockCurrentForDispatch(context.driverId());
         var locked=new HashMap<UUID,VehicleQueries.Snapshot>();
         var ids=new TreeSet<UUID>(Comparator.comparing(UUID::toString));
@@ -224,6 +226,7 @@ public final class ExceptionApprovalService {
             throw deny("RULE_NOT_APPROVED");
         // Recheck the typed whitelist against the actual trusted assessment, never a client classification.
         requireRules(current,assessment.violatedInternalRules());
+        return source.source();
     }
     private static void validate(Context value) {
         if (value==null || !"SINGLE_COMPANY".equals(value.companyScope()) || value.taskId()==null

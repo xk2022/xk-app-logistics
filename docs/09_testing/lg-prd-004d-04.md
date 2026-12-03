@@ -114,3 +114,31 @@ separately in private publication receipts.
 
 This supplementary tool verification does not execute CI, browsers, the complete
 restore drill, or a second backend regression batch. Those remain NOT RUN.
+
+## Management compatibility correction
+
+The subsequent independent management review verified the original 114 JUnit,
+16 tool cases and all 1,117 remote evidence entries without rerunning that full
+batch. A new targeted case then exposed a missed TOM source-text boundary: valid
+NUL in an unrelated address causes PostgreSQL's V15 JSON projection to fail at
+the approval consumption commit. The original evidence remains unchanged; the
+new failure is retained separately as a management finding.
+
+V16 replaces only that source proof with a digest of the complete original
+textual source snapshot, computed by the actual shared writer. It preserves the
+old migrations, rows and all other proof conditions. New targeted verification
+covers accepted NUL/NFD/decimal/offset source values, wrong source bytes, missing
+digests, rollback and a nonempty V15 upgrade without historical digest backfill.
+The necessary corrective batch actually completed with Exit Code 0: **45 JUnit
+PASS** (6 units, 37 approval integrations, two empty/upgrade platform cases) and
+**16 tool PASS**, with no failures or skipped selected cases. The nonempty V15
+fixture commits through its original deferred proof before upgrading; legacy
+columns, 15 migration checksums and immutable rows remain unchanged, with the new
+historical digest field NULL and no backfill. Missing new digests and changed
+source bytes reject, roll back, and allow a later valid retry.
+
+These 61 corrective cases are separate from the original 114/16 historical
+evidence, which was independently verified rather than rerun in full. The
+corrected commit and exact original/final raw reports are recorded in the private
+management acceptance report. CI, full historical regression, browser and
+complete recovery drill remain NOT RUN.

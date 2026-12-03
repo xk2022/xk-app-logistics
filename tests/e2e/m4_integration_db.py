@@ -412,7 +412,7 @@ def _validate_snapshot(value: Any) -> None:
     history = value.get("history")
     _require(isinstance(history, list))
     versions = [row.get("version") for row in history if row.get("version") is not None]
-    _require(versions == [str(number) for number in range(1, 16)])
+    _require(versions == [str(number) for number in range(1, 17)])
     _require(all(row.get("success") is True for row in history))
     for field in ("accounts", "audit"):
         _require(isinstance(value.get(field), dict))

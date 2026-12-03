@@ -682,7 +682,7 @@ UNCONFIRMED policy, upgrade/seal/rollback and provenance matrices retain the
 existing backend and meaningful client/model test obligations; browser evidence
 is not a substitute for those checks.
 
-CI validates health/status, Flyway V1–V15 on an empty database, exact UPMS/ADM/CRM/TOM/FMS/TMS
+CI validates health/status, Flyway V1–V16 on an empty database, exact UPMS/ADM/CRM/TOM/FMS/TMS
 tables (49 including Flyway), the fixed ORDER_TYPE enum and four empty configurable categories,
 absence of seeded accounts, parameter definitions/values, CRM records, TOM records,
 vehicles, drivers, dispatch assignments/events/reservations, execution/event/command
@@ -732,9 +732,11 @@ facts. The twelve unit cases retain literal values, order, operators, metadata
 and unknown CHECK syntax while allowing only the two observed lossless enum
 ARRAY deparses. No SQL repair, trigger disabling or product policy change occurs.
 
-Current operational checks include V15 and its two approval ledgers. Historical
-M4 evidence remains V14 / 47 tables; updating these expected inventories does not
-claim that the full browser/recovery drill or CI was rerun for 004D-04.
+Current operational checks include V16 and the two approval ledgers introduced by
+V15; the source snapshot compatibility repair adds no table. Historical M4
+evidence remains V14 / 47 tables, and the earlier 004D-04 evidence remains V15 /
+49 tables. Updating the latest migration expectation does not claim that the
+full browser/recovery drill or CI was rerun for the management correction.
 
 After the drill, run all ten existing response validators, collect diagnostics,
 and only then run `assert_report_privacy.py` with `E2E_FIXTURE_PATH` temporarily

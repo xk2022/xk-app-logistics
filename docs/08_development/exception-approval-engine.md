@@ -83,6 +83,21 @@ the ledgers; a privileged DBA that disables triggers or truncates tables is an
 operational trust boundary, not a claimed cryptographic protection. No customer
 supervisor or whitelist has been approved by this implementation.
 
+### V16 source text compatibility correction
+
+The original V15 selected-field JSON extraction could reject otherwise valid TOM
+text containing NUL. V16 preserves V1–V15 and adds a full source snapshot digest to
+new consumption facts. The service derives it from the freshly locked TOM source
+using the exact TmsStore JSON writer used for assignment snapshots. The deferred
+seal hashes the complete stored textual JSON bytes; it never decodes unrelated
+strings, casts source text to jsonb, removes NUL, or normalizes Unicode/numbers/
+offsets. All other assignment/resource/generation/actor/time seals remain intact.
+
+Historical consumption rows receive only the new nullable schema field, with no
+data backfill or update. A separate BEFORE INSERT guard requires a valid digest
+for every new consumption; existing rows remain immutable. A wrong source byte
+sequence fails the deferred proof and rolls back the complete transaction.
+
 Actual verification and limitations are recorded in the
 [004D-04 validation record](../09_testing/lg-prd-004d-04.md). Raw command output,
 reports, checksums, and deployment-specific governance evidence remain in the

@@ -164,11 +164,11 @@ class CurrentSchemaSnapshotTest(unittest.TestCase):
                      for name in TABLES},
             "schema": {"count": 1, "kinds": {"relation": 1}, "sha256": "0" * 64},
             "photo": {"count": 0, "valid": 0, "sha256": "0" * 64},
-            "history": [{"version": str(number), "success": True} for number in range(1, 16)],
+            "history": [{"version": str(number), "success": True} for number in range(1, 17)],
             "accounts": {}, "audit": {}, "lock": [{"id": 1}],
         }
 
-    def test_complete_v15_snapshot_compares_both_approval_ledgers(self):
+    def test_complete_v16_snapshot_compares_both_approval_ledgers(self):
         before = self.checkpoint()
         result = assert_equal(before, copy.deepcopy(before))
         self.assertEqual(result["tablesCompared"], 49)
@@ -194,8 +194,8 @@ class CurrentSchemaSnapshotTest(unittest.TestCase):
 
     def test_missing_extra_or_reordered_migration_rejects_snapshot(self):
         for history in (
-            [{"version": str(number), "success": True} for number in range(1, 15)],
-            [{"version": str(number), "success": True} for number in range(1, 17)],
+            [{"version": str(number), "success": True} for number in range(1, 16)],
+            [{"version": str(number), "success": True} for number in range(1, 18)],
             list(reversed(self.checkpoint()["history"])),
         ):
             with self.subTest(history=history):

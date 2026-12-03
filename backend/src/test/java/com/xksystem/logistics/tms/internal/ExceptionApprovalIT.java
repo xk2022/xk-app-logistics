@@ -538,7 +538,7 @@ class ExceptionApprovalIT {
             beforeDriverLock.countDown();
             return drivers.lockCurrentForDispatch(call.getArgument(0));
         }).when(observed).lockCurrentForDispatch(org.mockito.ArgumentMatchers.any(UUID.class));
-        var waiting = new ExceptionApprovalService(jdbc, transactions, authorization, observed, vehicles, tasks, policy, clock);
+        var waiting = new ExceptionApprovalService(jdbc, transactions, authorization, observed, vehicles, tasks, policy, clock, store);
         try (var connection = java.sql.DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
              var pool = Executors.newSingleThreadExecutor()) {
             connection.setAutoCommit(false);
@@ -643,8 +643,72 @@ class ExceptionApprovalIT {
         assertThat(count("tms_exception_approval_consumption")).isZero();
     }
 
+    @Test
+    void D04_IT35_acceptedTomNulNfdDecimalAndOffsetSourceSurvivesAtomicConsumption() {
+        String pickupName = "SYNTHETIC_e\u0301_PICKUP";
+        String pickupAddress = "SYNTHETIC\u0000ADDRESS";
+        String contactName = "SYNTHETIC_e\u0301\u0000CONTACT";
+        String plannedStart = "2026-11-25T09:10:11.123400+05:45";
+        String plannedEnd = "2026-11-25T10:10:11.123400+05:45";
+        jdbc.update("UPDATE logistics.transport_task SET pickup_name=?,pickup_address=?,contact_present=true,contact_name=?,contact_phone=?,"
+                + "planned_start_at=?,planned_start_wire=?,planned_end_at=?,planned_end_wire=? WHERE id=?",
+                utf8(pickupName), utf8(pickupAddress), utf8(contactName), utf8("SYNTHETIC\u0000PHONE"),
+                timestamp(java.time.OffsetDateTime.parse(plannedStart).toInstant()), plannedStart,
+                timestamp(java.time.OffsetDateTime.parse(plannedEnd).toInstant()), plannedEnd, task);
+        jdbc.update("UPDATE logistics.cargo_item SET gross_weight=10.2501,cbm=2.501 WHERE id="
+                + "(SELECT item_id FROM logistics.transport_task WHERE id=?)", task);
+        var expected = tasks.find(task).orElseThrow().source();
+        assertThat(expected.pickupName()).isEqualTo(pickupName);
+        assertThat(expected.pickupAddress()).isEqualTo(pickupAddress);
+        assertThat(expected.siteContact().name()).isEqualTo(contactName);
+        assertThat(expected.item().grossWeight()).isEqualTo("10.2501");
+        assertThat(expected.item().cbm()).isEqualTo("2.501");
+        assertThat(expected.plannedStartAt()).isEqualTo(plannedStart);
+        assertThat(expected.plannedEndAt()).isEqualTo(plannedEnd);
+
+        var approval = issue(Duration.ofHours(1));
+        UUID assignment = consumeAndAssign(approval, dispatcher);
+
+        assertThat(store.assignment(assignment, false).source()).isEqualTo(expected);
+        assertThat(jdbc.queryForObject("SELECT source_snapshot::text FROM logistics.tms_assignment WHERE id=?",
+                String.class, assignment)).contains("\\u0000");
+        assertThat(count("tms_exception_approval_consumption")).isEqualTo(1);
+        assertThat(count("tms_resource_reservation")).isEqualTo(3);
+        assertThat(count("tms_dispatch_event")).isEqualTo(1);
+    }
+
+    @Test
+    void D04_IT36_changedWholeSourceBytesCannotPassWithMatchingIdentityAndVersionFields() {
+        var approval = issue(Duration.ofHours(1));
+        assertThatThrownBy(() -> inTransaction(() -> writeSyntheticAssignment(approval, dispatcher, true, false)))
+                .isInstanceOf(RuntimeException.class).hasStackTraceContaining("exact new same-transaction assignment");
+        assertThat(count("tms_exception_approval_consumption")).isZero();
+        assertThat(count("tms_assignment")).isZero();
+        assertThat(count("tms_resource_reservation")).isZero();
+        assertThat(count("tms_dispatch_event")).isZero();
+        assertThat(jdbc.queryForObject("SELECT generation FROM logistics.tms_task_dispatch WHERE task_id=?", Long.class, task)).isZero();
+        consumeAndAssign(approval, dispatcher);
+        assertThat(count("tms_exception_approval_consumption")).isEqualTo(1);
+    }
+
+    @Test
+    void D04_IT37_newConsumptionWithoutTrustedSourceDigestIsRejectedBeforeItsWitness() {
+        var approval = issue(Duration.ofHours(1));
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO logistics.tms_exception_approval_consumption "
+                    + "(approval_id,assignment_id,actor_id,consumed_at) VALUES (?,?,?,?)",
+                    approval.id(), UUID.randomUUID(), dispatcher, timestamp(clock.instant())))
+                    .isInstanceOf(RuntimeException.class).hasStackTraceContaining("trusted source fingerprint");
+            status.setRollbackOnly();
+        });
+        assertThat(count("tms_exception_approval_consumption")).isZero();
+        assertThat(count("tms_assignment")).isZero();
+        consumeAndAssign(approval, dispatcher);
+        assertThat(count("tms_exception_approval_consumption")).isEqualTo(1);
+    }
+
     private ExceptionApprovalService service(ExceptionApprovalPolicy p) {
-        return new ExceptionApprovalService(jdbc, transactions, authorization, drivers, vehicles, tasks, p, clock);
+        return new ExceptionApprovalService(jdbc, transactions, authorization, drivers, vehicles, tasks, p, clock, store);
     }
     private Context context() { return new Context(SCOPE, task, 0, 0, driver, 0, main, 0, trailer, 0L, VERSION, DIGEST); }
     private Issue request(Context context, Duration lifetime) { return new Issue(context, Set.of(RULE), "SYNTHETIC_TEST_ONLY_REASON", lifetime); }
@@ -668,6 +732,9 @@ class ExceptionApprovalIT {
         return writeSyntheticAssignment(approval, actor, true);
     }
     private UUID writeSyntheticAssignment(Approval approval, UUID actor, boolean matchingEventActor) {
+        return writeSyntheticAssignment(approval, actor, matchingEventActor, true);
+    }
+    private UUID writeSyntheticAssignment(Approval approval, UUID actor, boolean matchingEventActor, boolean matchingSourceBytes) {
         var c = approval.context();
         UUID assignmentId = UUID.randomUUID();
         var consumed = service.consumeWithinTransaction(principal(actor), approval.id(), c, assignmentId);
@@ -676,9 +743,14 @@ class ExceptionApprovalIT {
         var m = vehicles.lockCurrentForDispatch(c.mainVehicleId());
         var t = c.trailerId() == null ? null : vehicles.lockCurrentForDispatch(c.trailerId());
         var source = tasks.lockCurrentForDispatch(c.taskId());
+        var snapshot = source.source();
+        if (!matchingSourceBytes) snapshot = new TaskQueries.Source(snapshot.taskId(), snapshot.taskNo(), snapshot.orderId(),
+                snapshot.orderNo(), snapshot.orderType(), snapshot.orderVersion(), snapshot.item(), snapshot.taskKind(),
+                snapshot.pickupName(), snapshot.pickupAddress() + "_SYNTHETIC_CHANGED", snapshot.deliveryName(),
+                snapshot.deliveryAddress(), snapshot.siteContact(), snapshot.plannedStartAt(), snapshot.plannedEndAt(), snapshot.requiredTask());
         store.createAssignment(assignmentId, anchor, anchor.generation() + 1,
                 new TmsDtos.DriverSnapshot(d.id(), d.driverCode(), d.name(), d.version()),
-                vehicleSnapshot(m), t == null ? null : vehicleSnapshot(t), source.source(), PolicyMode.SYNTHETIC_TEST_ONLY,
+                vehicleSnapshot(m), t == null ? null : vehicleSnapshot(t), snapshot, PolicyMode.SYNTHETIC_TEST_ONLY,
                 actor, consumed.consumedAt(), "SYNTHETIC_TEST_ONLY_REASON", null);
         store.advance(anchor);
         var event = new TmsDtos.Event(UUID.randomUUID(), "ASSIGNED", assignmentId, null, anchor.generation(), anchor.generation() + 1,
