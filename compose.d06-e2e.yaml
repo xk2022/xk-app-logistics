@@ -1,0 +1,13 @@
+# Explicit isolated acceptance overlay. Never include this file in ordinary DEV
+# or deployments. The normal JAR and its /api/v2/** denyAll remain unchanged.
+services:
+  backend:
+    environment:
+      LOADER_MAIN: com.xksystem.acceptance.d06.D06E2eApplication
+      LOADER_PATH: /run/tms-e2e,/run/d06-e2e
+    volumes:
+      - ./artifacts/d06-e2e-runtime:/run/d06-e2e:ro
+  gateway:
+    volumes:
+      - ./artifacts/d06-gateway.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/dist-acceptance:/usr/share/nginx/d06:ro

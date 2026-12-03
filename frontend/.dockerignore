@@ -1,5 +1,9 @@
 node_modules
 dist
 dist-showcase
+dist-acceptance
+acceptance
+vite.acceptance.config.ts
+tsconfig.acceptance.json
 coverage
 .env*

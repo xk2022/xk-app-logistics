@@ -1,0 +1,51 @@
+.d06-workbench { max-width: 1160px; margin: 0 auto; color: #172b36; }
+.d06-workbench *, .d06-entry * { box-sizing: border-box; }
+.d06-workbench h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); margin: .5rem 0 1rem; }
+.d06-eyebrow { color: #245b55; font-size: .875rem; font-weight: 700; letter-spacing: .045em; }
+.d06-card { background: #fff; border: 1px solid #dce5e8; border-radius: 16px; padding: clamp(1rem, 3vw, 1.6rem); margin: 1rem 0; box-shadow: 0 3px 12px #172b3605; min-width: 0; }
+.d06-card h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.d06-card h3 { font-size: 1.05rem; }
+.d06-workbench p, .d06-workbench dd, .d06-workbench li { overflow-wrap: anywhere; line-height: 1.65; }
+.d06-workbench code { font-size: .82em; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.d06-task-form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: .5rem .75rem; }
+.d06-task-form label { grid-column: 1 / -1; }
+.d06-workbench input, .d06-workbench textarea { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #aebec6; border-radius: 8px; padding: .7rem .8rem; font: inherit; color: #172b36; background: #fff; }
+.d06-workbench input:disabled, .d06-workbench textarea:disabled { background: #f1f5f6; color: #546871; }
+.d06-workbench label { display: block; font-weight: 650; margin-bottom: .4rem; }
+.d06-workbench button, .d06-entry button { min-height: 44px; border: 1px solid #aebec6; border-radius: 8px; padding: .65rem 1rem; font: inherit; font-weight: 600; background: #fff; color: #174e46; cursor: pointer; }
+.d06-workbench button.primary-button, .d06-entry button.primary-button { background: #146357; color: #fff; border-color: #146357; }
+.d06-workbench button:disabled, .d06-entry button:disabled { opacity: .5; cursor: not-allowed; }
+.d06-workbench button:focus-visible, .d06-workbench input:focus-visible, .d06-workbench textarea:focus-visible, .d06-entry button:focus-visible { outline: 3px solid #65a8df; outline-offset: 3px; }
+.d06-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.d06-wide { grid-column: 1 / -1; }
+.d06-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1rem; }
+.d06-warning { background: #fff9e9; border: 1px solid #e4c97d; border-radius: 12px; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.d06-generation { font-weight: 750; color: #145d52; font-size: 1.1rem; }
+.d06-muted { color: #5d707a; font-size: .9rem; }
+.d06-resource-facts, .d06-recommendations, .d06-history { list-style: none; padding: 0; margin: 0; }
+.d06-resource-facts li { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid #e3eaed; padding: .8rem 0; }
+.d06-recommendations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1rem; margin-top: 1rem; }
+.d06-recommendations > li { background: #f6faf9; border: 1px solid #dce7e3; border-radius: 10px; padding: 1rem; min-width: 0; }
+.d06-workbench dl { margin: .6rem 0 1rem; }
+.d06-workbench dt { font-size: .85rem; color: #61727a; font-weight: 600; }
+.d06-workbench dd { margin: .2rem 0 .8rem; }
+.d06-history > li { border-top: 1px solid #dce5e8; padding: 1rem 0; }
+.d06-history ul { margin-top: .7rem; padding-left: 1.1rem; }
+.d06-confirmation { border: 2px solid #378879; }
+.d06-raw { white-space: pre-wrap; }
+.d06-entry { background: #f2f6f6; min-height: 100vh; }
+.d06-entry-header { border-bottom: 1px solid #d8e3e4; padding: 1rem clamp(1rem, 4vw, 3rem); display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #fff; }
+.d06-entry-header strong { color: #164d44; font-size: 1.05rem; }
+.d06-entry-main { padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem; }
+.d06-session-tools { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.d06-entry .login-card, .d06-entry .password-card { margin: 2rem auto; }
+@media (max-width: 640px) {
+  .d06-fields, .d06-task-form, .d06-recommendations { grid-template-columns: minmax(0, 1fr); }
+  .d06-task-form label, .d06-wide { grid-column: auto; }
+  .d06-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .d06-actions button, .d06-card > button, .d06-warning > button, .d06-recommendations button { width: 100%; min-height: 44px; }
+  .d06-warning > button + button { margin-top: .6rem; }
+  .d06-resource-facts li { flex-direction: column; gap: .2rem; }
+  .d06-entry-header { padding: .9rem 1rem; }
+  .d06-entry-main { padding: 1rem 1rem 2rem; }
+}

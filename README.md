@@ -313,3 +313,21 @@ Showcase首版核心桌面／手機流程已公開驗證，手機返回Hub入口
 正常政策一律拒絕，既有 v2 路由保持封閉。正向交易僅限隔離合成測試資料庫。
 詳見[交易工程契約](docs/08_development/production-dispatch-transactions.md)及
 [實際驗證](docs/09_testing/lg-prd-004d-05.md)。本包不觸發 CI、合併 main 或部署。
+
+## 派工整體整合驗收（004D-06）
+
+004D-05 已完成獨立管理結案，004D-06 狀態為 `ENGINEERING_VERIFIED_AWAITING_MANAGEMENT_ACCEPTANCE`。推薦、例外核准、人工確認、
+派改撤與資源占用以隔離合成資料整合；正常 v2 入口、正式資格及政策仍維持拒絕。
+正向 HTTP bridge 及其核准發行收據只存在測試 classpath，沒有正式啟用參數或新增 Migration。
+驗收工作台使用獨立 `frontend/acceptance/`、`build:acceptance` 與 `dist-acceptance/`；
+正常產品及 Showcase 不載入該入口，正常前端 Docker context 也排除驗收 HTML 與專用設定。
+
+本輪已完成後端767項、前端有效1,196項不同案例、原桌面／手機40項、
+新派工生命週期2項、真實JVM重啟重送2項、Showcase 8項及三種建置隔離驗證。
+完整51表還原／真實Console drill及12項HTTP契約驗證已通過；
+前後端來源 Docker 映像亦已完成建置與隔離檢查：使用本次 Cloud session 的 CA／proxy BuildKit 設定，維持原 Dockerfile、版本、Registry 與 TLS 驗證；後端 JAR 與完整受測 JAR 逐 byte 相同。原始網路與磁碟不足失敗紀錄保留。
+機密掃描原始 Exit Code、逐筆分類、雙庫最終 Commit／Tree 與遠端回取收據，以私有交付庫固定版本的最終報告為準；本文件不預填尚未取得的發布 SHA，亦不宣告管理驗收結案。
+各執行範圍、合格建置條件與原始失敗歷程以
+[004D-06 驗收紀錄](docs/09_testing/lg-prd-004d-06.md)為準。
+具體隔離範圍、命令與後續條件見[整合交接](docs/08_development/production-dispatch-integration.md)。
+本包不觸發CI、不合併main、不採購或部署；完成後等待工程管理驗收，不提前開發LG-PRD-005。

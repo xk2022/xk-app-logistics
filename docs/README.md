@@ -110,3 +110,8 @@ LG-PRD：[正式交付基線](08_development/lg-prd-delivery.md) · [LG-PRD-SEC-
 
 - [原子派工、改派、撤派與收據契約](08_development/production-dispatch-transactions.md)
 - [004D-05 實際驗證](09_testing/lg-prd-004d-05.md)
+
+## 派工整體整合驗收
+
+- [004D-06 隔離整合範圍與交接](08_development/production-dispatch-integration.md)
+- [004D-06 實際執行與未完成門檻](09_testing/lg-prd-004d-06.md)

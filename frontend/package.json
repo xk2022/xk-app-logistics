@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "build:showcase": "tsc --noEmit -p tsconfig.showcase.json && vite build --config vite.showcase.config.ts",
+    "build:acceptance": "tsc --noEmit -p tsconfig.acceptance.json && vite build --config vite.acceptance.config.ts",
     "test:showcase": "vitest run showcase"
   },
   "dependencies": {
