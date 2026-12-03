@@ -2,6 +2,7 @@ package com.xksystem.logistics.upms;
 
 import com.xksystem.logistics.upms.internal.UpmsService;
 import com.xksystem.logistics.upms.security.SessionPrincipal;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,16 @@ public class UpmsAuthorization {
     /** Caller transaction owns both the authorization locks and its subsequent domain writes. */
     @Transactional(propagation=Propagation.MANDATORY)
     public AccountDto requireAdminForWrite(SessionPrincipal principal) { return service.authorizeAdmin(principal, true); }
+    /** Locks fresh authentication state; ADMIN alone does not establish approval designation. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public ApprovalAdministrator requireExceptionApproverForWrite(SessionPrincipal principal) {
+        return service.authorizeExceptionApprover(principal);
+    }
+    /** Revalidates an approval's original actor without pretending it is a live session. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public ApprovalAdministrator requireStoredExceptionApproverForWrite(UUID approverId, long expectedAuthVersion) {
+        return service.authorizeStoredExceptionApprover(approverId, expectedAuthVersion);
+    }
     @Transactional(readOnly=true)
     public AccountDto requireCustomerManager(SessionPrincipal principal) { return service.authorizeCustomerManager(principal, false); }
     @Transactional(propagation=Propagation.MANDATORY)

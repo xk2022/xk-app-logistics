@@ -100,3 +100,8 @@ LG-PRD：[正式交付基線](08_development/lg-prd-delivery.md) · [LG-PRD-SEC-
 - [展示操作手冊](07_ui-ux/showcase-demo.md)
 - [採用與範圍](98_decisions/2026-11-27-showcase-demo.md)
 - [實測與交付收據](09_testing/showcase-demo-validation.md)
+
+## 例外核准工程
+
+- [內部核准與原子消耗契約](08_development/exception-approval-engine.md)
+- [004D-04 實際驗證](09_testing/lg-prd-004d-04.md)

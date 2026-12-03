@@ -88,6 +88,26 @@ public class UpmsService {
         return actor.dto();
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ApprovalAdministrator authorizeExceptionApprover(SessionPrincipal principal) {
+        requireWritableAuthorizationTransaction();
+        lock();
+        var actor=active(principal, true);
+        requireAdmin(actor);
+        return new ApprovalAdministrator(actor.id, actor.authVersion);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ApprovalAdministrator authorizeStoredExceptionApprover(UUID approverId, long expectedAuthVersion) {
+        requireWritableAuthorizationTransaction();
+        if (approverId == null || expectedAuthVersion < 0) throw UpmsException.unauthorized();
+        lock();
+        var actor=accounts.findById(approverId).orElseThrow(UpmsException::unauthorized);
+        // Refresh even a managed account: a caller's earlier snapshot cannot retain revoked authority.
+        entityManager.refresh(actor, LockModeType.PESSIMISTIC_WRITE);
+        if (!usable(actor) || actor.authVersion != expectedAuthVersion) throw UpmsException.unauthorized();
+        requireAdmin(actor);
+        return new ApprovalAdministrator(actor.id, actor.authVersion);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public AccountDto authorizeCustomerManager(SessionPrincipal principal, boolean write) {
         if (write) lock();
         var actor=active(principal, write);
@@ -231,6 +251,12 @@ public class UpmsService {
     }
     private void requireAdmin(AccountEntity account) {
         if (account.mustChangePassword || account.role != AccountRole.ADMIN) throw UpmsException.forbidden();
+    }
+    private static void requireWritableAuthorizationTransaction() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly())
+            throw new org.springframework.transaction.IllegalTransactionStateException(
+                    "Exception approval authorization requires a writable caller transaction");
     }
     private AccountEntity newAccount(String username, String name, AccountRole role, String password) {
         if (role == null) throw UpmsException.field("role", "請選擇有效角色");
