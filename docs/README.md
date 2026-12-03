@@ -115,3 +115,13 @@ LG-PRD：[正式交付基線](08_development/lg-prd-delivery.md) · [LG-PRD-SEC-
 
 - [004D-06 隔離整合範圍與交接](08_development/production-dispatch-integration.md)
 - [004D-06 實際執行與未完成門檻](09_testing/lg-prd-004d-06.md)
+
+## 司機執行工程（005）
+
+目前為 **IMPLEMENTED／功能驗證通過，工程管理驗收待完成**；後端 108、前端 52、瀏覽器 8 個不同案例已取得有效 PASS，同一保存 JAR 的完整隱私新批次及初始固定來源機密紀錄的逐筆覆核已完成。原始失敗、掃描 Exit 1 及不可讀 body 限制均保留，不宣稱 SCANNER_PASS。全體交付證據隱私、安全及最終遠端完整性另依受控管理驗收紀錄，不由本頁預先宣告完成。僅隔離合成資料驗收，正式政策、資格、儲存 Provider 與照片讀取仍為 **BLOCKED**。006 尚未開始。
+
+- [司機生命週期、交易及相容性](08_development/driver-execution-engine.md)
+- [私有照片內容驗證與儲存邊界](08_development/driver-photo-validation.md)
+- [獨立候選 HTTP 契約](06_api/driver-execution-v2-draft.json)
+- [已執行結果與待完成驗收](09_testing/lg-prd-005.md)
+- [隔離桌面／手機瀏覽器驗收說明](../tests/driver005/README.md)

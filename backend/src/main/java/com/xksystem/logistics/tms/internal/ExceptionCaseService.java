@@ -33,10 +33,10 @@ public class ExceptionCaseService implements ExceptionQueries {
         this.dispatchPolicy=dispatchPolicy;this.authorization=authorization;this.drivers=drivers;this.vehicles=vehicles;this.tasks=tasks;this.clock=clock;
     }
     public record Written<T>(T data,boolean replayed) {}
-    public TmsDtos.Page<ExceptionDtos.Summary> driverList(SessionPrincipal p,UUID assignment,ExceptionValidation.Query query,HttpSession session){own(p,assignment,session);return cases.page(query,assignment);}
-    public ExceptionDtos.Detail driverDetail(SessionPrincipal p,UUID assignment,UUID id,HttpSession session){var owned=own(p,assignment,session);var state=ownedState(owned,id,false);return detail(state,false,true);}
+    public TmsDtos.Page<ExceptionDtos.Summary> driverList(SessionPrincipal p,UUID assignment,ExceptionValidation.Query query,HttpSession session){own(p,assignment,session);legacy(assignment);return cases.page(query,assignment);}
+    public ExceptionDtos.Detail driverDetail(SessionPrincipal p,UUID assignment,UUID id,HttpSession session){var owned=own(p,assignment,session);legacy(assignment);var state=ownedState(owned,id,false);return detail(state,false,true);}
     public TmsDtos.Page<ExceptionDtos.DriverEvent> driverHistory(SessionPrincipal p,UUID assignment,UUID id,ExceptionValidation.Query query,HttpSession session) {
-        ownedState(own(p,assignment,session),id,false);return TmsDtos.Page.of(cases.events(id,query).stream().map(cases::driverEvent).toList(),query.page(),query.size(),cases.eventCount(id));
+        ownedState(own(p,assignment,session),id,false);legacy(assignment);return TmsDtos.Page.of(cases.events(id,query).stream().map(cases::driverEvent).toList(),query.page(),query.size(),cases.eventCount(id));
     }
     public TmsDtos.Page<ExceptionDtos.Summary> managerList(SessionPrincipal p,ExceptionValidation.Query query,HttpSession session){manager(p,session);return cases.page(query,null);}
     public ExceptionDtos.Detail managerDetail(SessionPrincipal p,UUID id,HttpSession session){manager(p,session);var state=cases.state(id,false);return detail(state,true,isCurrent(state));}
@@ -54,7 +54,7 @@ public class ExceptionCaseService implements ExceptionQueries {
         key(actor.id(),path,key);var owned=own(p,assignment,session);
         var prior=cases.receipt(owned.actorId(),path,key);
         if(prior.isPresent()){checkReceipt(prior.get(),null,assignment,owned.driverId(),input.hash());return new Written<>(cases.result(prior.get(),ExceptionDtos.Record.class),true);}
-        var view=execution.view(assignment);executionVersion(view,input.version());if(!reported(view.phase()))throw state();
+        legacy(assignment);var view=execution.view(assignment);executionVersion(view,input.version());if(!reported(view.phase()))throw state();
         requirePolicy(new ExceptionPolicy.Context(owned.assignment().source(),owned.assignment().driver(),view),owned.assignment().policyMode(),ExceptionPolicy.Action.REPORT,false);
         UUID id=UUID.randomUUID();Instant now=now();cases.report(id,owned,input.text(),now,policy.mode());var after=cases.state(id,false);
         cases.event(after,"REPORTED",null,input.text(),null,owned.actor(),now,after.value());cases.remember(after,owned.actorId(),null,path,key,input.hash(),after.value(),false,now);
@@ -68,7 +68,7 @@ public class ExceptionCaseService implements ExceptionQueries {
         key(preliminary.id(),path,key);var actor=manager(p,session);var hint=cases.state(id,false);
         var prior=cases.receipt(actor.id(),path,key);
         if(prior.isPresent()){checkReceipt(prior.get(),id,hint.value().assignmentId(),hint.driverId(),input.hash());return new Written<>(cases.result(prior.get(),ExceptionDtos.Record.class),true);}
-        lockCurrent(hint);var before=cases.state(id,true);exceptionVersion(before,input.version());
+        legacy(hint.value().assignmentId());lockCurrent(hint);var before=cases.state(id,true);exceptionVersion(before,input.version());
         if(before.value().status()!=ExceptionStatus.OPEN||before.value().activeRequest()!=null)throw state();
         var context=context(before);requirePolicy(context,before.policyMode(),resolving?ExceptionPolicy.Action.RESOLVE:ExceptionPolicy.Action.REQUEST_SUPPLEMENT,true);
         Instant now=now();UUID request=null;
@@ -89,7 +89,7 @@ public class ExceptionCaseService implements ExceptionQueries {
         var owned=own(p,assignment,session);var hint=ownedState(owned,id,false);cases.request(id,assignment,request);
         var prior=cases.receipt(owned.actorId(),path,key);
         if(prior.isPresent()){checkReceipt(prior.get(),id,assignment,owned.driverId(),hash);return new Written<>(cases.result(prior.get(),ExceptionDtos.UploadResult.class),true);}
-        var before=ownedState(owned,id,true);exceptionVersion(before,exceptionVersion);var view=execution.view(assignment);executionVersion(view,expectedExecutionVersion);
+        legacy(assignment);var before=ownedState(owned,id,true);exceptionVersion(before,exceptionVersion);var view=execution.view(assignment);executionVersion(view,expectedExecutionVersion);
         active(before,request);if(!reported(view.phase())||cases.requestEvidence(id,request).size()>=32)throw state();
         var context=context(before);requirePolicy(context,before.policyMode(),ExceptionPolicy.Action.UPLOAD_SUPPLEMENT,true);var rule=rule(context);validatePng(bytes,rule);
         Instant now=now();UUID object=UUID.randomUUID();var photo=new EvidenceDtos.Evidence(UUID.randomUUID(),assignment,before.value().taskId(),view.phase(),view.version(),media,bytes.length,EvidenceValidation.digest(bytes),now,"VERIFIED");
@@ -105,7 +105,7 @@ public class ExceptionCaseService implements ExceptionQueries {
         key(actor.id(),path,key);var owned=own(p,assignment,session);ownedState(owned,id,false);cases.request(id,assignment,request);
         var prior=cases.receipt(owned.actorId(),path,key);
         if(prior.isPresent()){checkReceipt(prior.get(),id,assignment,owned.driverId(),input.hash());return new Written<>(cases.result(prior.get(),ExceptionDtos.Record.class),true);}
-        var before=ownedState(owned,id,true);exceptionVersion(before,input.version());active(before,request);
+        legacy(assignment);var before=ownedState(owned,id,true);exceptionVersion(before,input.version());active(before,request);
         var context=context(before);requirePolicy(context,before.policyMode(),ExceptionPolicy.Action.SUBMIT_SUPPLEMENT,true);var rule=rule(context);
         verify(before,request,input.evidenceIds(),rule);if(input.evidenceIds().size()<rule.minimumCount())throw supplement();
         Instant now=now();cases.update(before.value(),ExceptionStatus.OPEN,null,null,null);var after=cases.state(id,false);
@@ -182,6 +182,7 @@ public class ExceptionCaseService implements ExceptionQueries {
     private static ExceptionFailure supplement(){return ExceptionFailure.conflict("SUPPLEMENT_REQUIRED","尚需有效且明確提交的補件");}
     private static ExceptionFailure invalidEvidence(){return ExceptionFailure.conflict("EVIDENCE_INVALID","所選證據不符合本次補件要求");}
     private static String self(UUID assignment){return "/api/v1/tms/my-tasks/"+assignment;}
+    private void legacy(UUID assignment){if(execution.driverOwned(assignment))throw ExceptionFailure.missing();}
     private Instant now(){return clock.instant().truncatedTo(ChronoUnit.MICROS);}
     private static String uploadHash(String path,long version,long executionVersion,String media,byte[] bytes){var node=JsonMapper.builder().build().createObjectNode().put("path",path).put("method","POST").put("expectedVersion",version).put("expectedExecutionVersion",executionVersion).put("mediaType",media).put("byteSize",bytes.length).put("sha256",EvidenceValidation.digest(bytes));return TmsValidation.hash(node);}
 }

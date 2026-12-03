@@ -5,5 +5,9 @@ dist-acceptance
 acceptance
 vite.acceptance.config.ts
 tsconfig.acceptance.json
+dist-driver-acceptance
+driver-acceptance
+vite.driver-acceptance.config.ts
+tsconfig.driver-acceptance.json
 coverage
 .env*

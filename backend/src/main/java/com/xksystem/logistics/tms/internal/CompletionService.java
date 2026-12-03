@@ -39,12 +39,12 @@ public class CompletionService {
     private record Scope(ExecutionService.Owned owned,ExecutionDtos.View execution,CompletionDtos.Witness completion) {}
     @Transactional
     public CompletionDtos.Detail detail(SessionPrincipal principal,UUID assignmentId,HttpSession session){
-        var scope=current(principal,assignmentId,session);var assignment=scope.owned().assignment();var s=assignment.source();
+        var scope=current(principal,assignmentId,session);legacy(assignmentId);var assignment=scope.owned().assignment();var s=assignment.source();
         return new CompletionDtos.Detail(assignmentId,s.taskId(),s.taskNo(),s.item(),s.taskKind(),s.pickupName(),s.pickupAddress(),s.deliveryName(),s.deliveryAddress(),s.siteContact(),s.plannedStartAt(),s.plannedEndAt(),assignment.assignedAt(),assignment.policyMode(),scope.execution(),scope.completion());
     }
     @Transactional
     public CompletionDtos.PolicyView policy(SessionPrincipal principal,UUID assignmentId,HttpSession session){
-        var scope=current(principal,assignmentId,session);String blocker=null;CompletionPolicy.Requirements rule=null;List<UUID> ids=null;
+        var scope=current(principal,assignmentId,session);legacy(assignmentId);String blocker=null;CompletionPolicy.Requirements rule=null;List<UUID> ids=null;
         if(scope.completion()!=null)blocker="ALREADY_COMPLETED";
         else {
             var available=rule(scope.owned());
@@ -69,6 +69,7 @@ public class CompletionService {
             return new Written(prior.result(),true);
         }
         // These explicit settlement failures are reachable only after this actor's successful ledger MISS.
+        legacy(assignmentId);
         if(scope.execution().version()!=input.expectedVersion())throw CompletionFailure.version(scope.execution().version());
         if(scope.execution().phase()!=ExecutionPhase.AWAITING_COMPLETION||scope.execution().version()>=TmsValidation.MAX)throw CompletionFailure.conflict("INVALID_STATE","目前階段不能完成");
         var rule=rule(owned).orElseThrow(()->CompletionFailure.conflict("POLICY_NOT_CONFIRMED","尚無已核准的完成及安全釋放政策"));
@@ -129,4 +130,5 @@ public class CompletionService {
     }
     private static boolean valid(ExecutionEvidencePolicy.Requirements rule){return rule.minimumCount()>0&&rule.minimumCount()<=32&&rule.allowedMediaTypes().equals(List.of("image/png"))&&rule.maxBytes()>0&&rule.maxBytes()<=EvidenceValidation.HARD_CAP&&rule.maxPixels()>0&&rule.maxPixels()<=EvidenceValidation.HARD_CAP;}
     private static CompletionFailure invalid(){return CompletionFailure.conflict("EVIDENCE_INVALID","必要證據無法驗證");}
+    private void legacy(UUID assignment){if(execution.driverOwned(assignment))throw CompletionFailure.missing();}
 }

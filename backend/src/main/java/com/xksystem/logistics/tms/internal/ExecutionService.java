@@ -47,6 +47,7 @@ public class ExecutionService {
     @Transactional
     public ExecutionDtos.Detail detail(SessionPrincipal principal,UUID assignmentId,HttpSession originalSession) {
         var assignment=current(principal,assignmentId,originalSession).assignment();var source=assignment.source();
+        if(execution.driverOwned(assignmentId))throw ExecutionFailure.missing();
         return new ExecutionDtos.Detail(assignment.id(),source.taskId(),source.taskNo(),source.item(),source.taskKind(),
                 source.pickupName(),source.pickupAddress(),source.deliveryName(),source.deliveryAddress(),source.siteContact(),
                 source.plannedStartAt(),source.plannedEndAt(),assignment.assignedAt(),assignment.policyMode(),execution.view(assignmentId));
@@ -68,6 +69,7 @@ public class ExecutionService {
                 throw ExecutionFailure.conflict("IDEMPOTENCY_KEY_REUSED","此重送識別已用於不同內容");
             return new Written(prior.get().result(),true);
         }
+        if(execution.driverOwned(assignmentId))throw ExecutionFailure.missing();
         var view=execution.view(assignmentId);
         if(view.version()!=input.expectedVersion())
             throw ExecutionFailure.conflict("VERSION_CONFLICT","執行版本已更新，請重新讀取",view.version());

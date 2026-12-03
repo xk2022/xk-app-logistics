@@ -1,0 +1,2189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xk:driver-execution:non-formal-005:0.1.0",
+  "title": "LG-PRD-005 isolated engineering HTTP response and command schemas",
+  "description": "NON_FORMAL_005 synthetic acceptance protocol only. Not a customer-approved API, production route, policy approval or storage-provider grant. Normal application and Showcase builds must not register this test-only bridge. Existing v1/v2 contracts remain unchanged. Completion submission remains pending ADMIN confirmation and never releases resources or closes an order. Source planned timestamp strings inherit TOM without an invented timezone conversion.",
+  "x-engineering-status": "ENGINEERING_ONLY_ACTIVATION_BLOCKED",
+  "x-protocol": "NON_FORMAL_005",
+  "x-route-base": "/api/v2/tms/driver/tasks",
+  "x-security": {
+    "session": "Existing same-origin HTTPS HttpSession with current bound DRIVER only",
+    "writes": [
+      "X-CSRF-TOKEN",
+      "Idempotency-Key"
+    ],
+    "photoStorage": "Private engineering test provider only; formal provider/read policy unapproved and fail closed",
+    "retention": "Three years after closure; no automatic deletion before approved legal-hold and backup lifecycle"
+  },
+  "x-operations": {
+    "GET /api/v2/tms/driver/tasks": {
+      "response": "Driver005TaskListEnvelope"
+    },
+    "GET /api/v2/tms/driver/tasks/{assignmentId}": {
+      "response": "Driver005DetailEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/accept": {
+      "request": "AcceptCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/depart": {
+      "request": "DepartCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/progress": {
+      "request": "ProgressCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/arrive": {
+      "request": "ArriveCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/completion-submissions": {
+      "request": "SubmitCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/exceptions": {
+      "request": "ReportExceptionCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/exception-supplements": {
+      "request": "SupplementCommand",
+      "response": "Driver005ResultEnvelope"
+    },
+    "POST /api/v2/tms/driver/tasks/{assignmentId}/photos": {
+      "requestContentTypes": [
+        "image/jpeg",
+        "image/png"
+      ],
+      "queryRequired": [
+        "expectedGeneration",
+        "expectedExecutionVersion",
+        "purpose"
+      ],
+      "querySupplementAllOrNone": [
+        "exceptionId",
+        "requestId",
+        "expectedCaseVersion"
+      ],
+      "response": "Driver005ResultEnvelope"
+    },
+    "GET /api/v2/tms/driver/tasks/{assignmentId}/photos/{photoId}/content": {
+      "responseContentTypes": [
+        "image/jpeg",
+        "image/png"
+      ],
+      "cacheControl": "private, no-store, max-age=0",
+      "xContentTypeOptions": "nosniff"
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Driver005TaskListEnvelope"
+    },
+    {
+      "$ref": "#/$defs/Driver005DetailEnvelope"
+    },
+    {
+      "$ref": "#/$defs/Driver005ResultEnvelope"
+    },
+    {
+      "$ref": "#/$defs/Driver005ErrorEnvelope"
+    }
+  ],
+  "$defs": {
+    "Execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "version",
+        "acceptedAt",
+        "departedAt",
+        "submittedAt",
+        "submissionStatus"
+      ],
+      "properties": {
+        "phase": {
+          "enum": [
+            "WAITING",
+            "DEPARTED",
+            "IN_PROGRESS",
+            "AWAITING_COMPLETION"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "acceptedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "departedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submittedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submissionStatus": {
+          "enum": [
+            "NOT_SUBMITTED",
+            "PENDING_ADMIN_CONFIRMATION"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "WAITING"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "const": 0
+              },
+              "departedAt": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "DEPARTED"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "const": 1
+              },
+              "acceptedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "departedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "IN_PROGRESS"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "const": 2
+              },
+              "acceptedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "departedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "AWAITING_COMPLETION"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "const": 3
+              },
+              "acceptedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "departedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "submissionStatus": {
+                "const": "NOT_SUBMITTED"
+              }
+            },
+            "required": [
+              "submissionStatus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "submittedAt": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "submissionStatus": {
+                "const": "PENDING_ADMIN_CONFIRMATION"
+              }
+            },
+            "required": [
+              "submissionStatus"
+            ]
+          },
+          "then": {
+            "properties": {
+              "phase": {
+                "const": "AWAITING_COMPLETION"
+              },
+              "version": {
+                "const": 3
+              },
+              "acceptedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "departedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "submittedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assignmentId",
+        "taskId",
+        "taskNo",
+        "taskKind",
+        "pickupName",
+        "deliveryName",
+        "generation",
+        "execution"
+      ],
+      "properties": {
+        "assignmentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "taskNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "taskKind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "pickupName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "deliveryName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "execution": {
+          "$ref": "#/$defs/Execution"
+        }
+      }
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "canReadPhotos",
+        "blocker",
+        "maxBytes",
+        "maxSide",
+        "maxPhotosPerMilestone",
+        "allowedContentTypes"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "canReadPhotos": {
+          "type": "boolean"
+        },
+        "blocker": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxBytes": {
+          "const": 5242880
+        },
+        "maxSide": {
+          "const": 4096
+        },
+        "maxPhotosPerMilestone": {
+          "const": 5
+        },
+        "allowedContentTypes": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "const": "image/jpeg"
+            },
+            {
+              "const": "image/png"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blocker": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": false
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blocker": {
+                "const": "QUALIFICATION_NOT_CONFIRMED"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Photo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assignmentId",
+        "taskId",
+        "generation",
+        "executionVersion",
+        "purpose",
+        "contentType",
+        "byteSize",
+        "width",
+        "height",
+        "sha256",
+        "verifiedAt",
+        "exceptionId",
+        "requestId",
+        "caseVersion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "executionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "purpose": {
+          "enum": [
+            "DEPARTURE",
+            "ARRIVAL",
+            "EXCEPTION"
+          ]
+        },
+        "contentType": {
+          "enum": [
+            "image/jpeg",
+            "image/png"
+          ]
+        },
+        "byteSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5242880
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "exceptionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "caseVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "DEPARTURE"
+              }
+            },
+            "required": [
+              "purpose"
+            ]
+          },
+          "then": {
+            "properties": {
+              "executionVersion": {
+                "const": 0
+              },
+              "exceptionId": {
+                "const": null
+              },
+              "requestId": {
+                "const": null
+              },
+              "caseVersion": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "ARRIVAL"
+              }
+            },
+            "required": [
+              "purpose"
+            ]
+          },
+          "then": {
+            "properties": {
+              "executionVersion": {
+                "const": 2
+              },
+              "exceptionId": {
+                "const": null
+              },
+              "requestId": {
+                "const": null
+              },
+              "caseVersion": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "exceptionId": {
+                  "const": null
+                },
+                "requestId": {
+                  "const": null
+                },
+                "caseVersion": {
+                  "const": null
+                }
+              }
+            },
+            {
+              "properties": {
+                "purpose": {
+                  "const": "EXCEPTION"
+                },
+                "exceptionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "caseVersion": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "Event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "action",
+        "fromPhase",
+        "toPhase",
+        "fromVersion",
+        "toVersion",
+        "occurredAt",
+        "photoIds",
+        "exceptionId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "action": {
+          "enum": [
+            "ACK",
+            "DEPART",
+            "PROGRESS",
+            "ARRIVE",
+            "SUBMIT",
+            "UPLOAD_PHOTO",
+            "REPORT_EXCEPTION",
+            "SUPPLEMENT"
+          ]
+        },
+        "fromPhase": {
+          "enum": [
+            "WAITING",
+            "DEPARTED",
+            "IN_PROGRESS",
+            "AWAITING_COMPLETION"
+          ]
+        },
+        "toPhase": {
+          "enum": [
+            "WAITING",
+            "DEPARTED",
+            "IN_PROGRESS",
+            "AWAITING_COMPLETION"
+          ]
+        },
+        "fromVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "toVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "exceptionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ACK"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromPhase": {
+                "const": "WAITING"
+              },
+              "fromVersion": {
+                "const": 0
+              },
+              "toPhase": {
+                "const": "WAITING"
+              },
+              "toVersion": {
+                "const": 0
+              },
+              "photoIds": {
+                "maxItems": 0
+              },
+              "exceptionId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "DEPART"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromPhase": {
+                "const": "WAITING"
+              },
+              "fromVersion": {
+                "const": 0
+              },
+              "toPhase": {
+                "const": "DEPARTED"
+              },
+              "toVersion": {
+                "const": 1
+              },
+              "photoIds": {
+                "minItems": 1
+              },
+              "exceptionId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "PROGRESS"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromPhase": {
+                "const": "DEPARTED"
+              },
+              "fromVersion": {
+                "const": 1
+              },
+              "toPhase": {
+                "const": "IN_PROGRESS"
+              },
+              "toVersion": {
+                "const": 2
+              },
+              "photoIds": {
+                "maxItems": 0
+              },
+              "exceptionId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "ARRIVE"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromPhase": {
+                "const": "IN_PROGRESS"
+              },
+              "fromVersion": {
+                "const": 2
+              },
+              "toPhase": {
+                "const": "AWAITING_COMPLETION"
+              },
+              "toVersion": {
+                "const": 3
+              },
+              "photoIds": {
+                "minItems": 1
+              },
+              "exceptionId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SUBMIT"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromPhase": {
+                "const": "AWAITING_COMPLETION"
+              },
+              "fromVersion": {
+                "const": 3
+              },
+              "toPhase": {
+                "const": "AWAITING_COMPLETION"
+              },
+              "toVersion": {
+                "const": 3
+              },
+              "photoIds": {
+                "maxItems": 0
+              },
+              "exceptionId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "UPLOAD_PHOTO"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photoIds": {
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "REPORT_EXCEPTION"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "exceptionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SUPPLEMENT"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "exceptionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "photoIds": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SupplementRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "caseVersion",
+        "reason",
+        "requestedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "caseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]"
+              }
+            }
+          ]
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ExceptionEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "action",
+        "fromVersion",
+        "toVersion",
+        "reason",
+        "occurredAt",
+        "requestId",
+        "photoIds"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "action": {
+          "enum": [
+            "REPORT_EXCEPTION",
+            "SUPPLEMENT",
+            "SUPPLEMENT_REQUESTED"
+          ]
+        },
+        "fromVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "toVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]"
+              }
+            }
+          ]
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "REPORT_EXCEPTION"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fromVersion": {
+                "const": 0
+              },
+              "toVersion": {
+                "const": 0
+              },
+              "requestId": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SUPPLEMENT"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "photoIds": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "SUPPLEMENT_REQUESTED"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "photoIds": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ExceptionCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assignmentId",
+        "generation",
+        "reportedExecutionVersion",
+        "reason",
+        "reportedAt",
+        "status",
+        "version",
+        "activeRequest",
+        "history"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "reportedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]"
+              }
+            }
+          ]
+        },
+        "reportedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "OPEN",
+            "NEEDS_SUPPLEMENT"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "activeRequest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SupplementRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExceptionEvent"
+          },
+          "minItems": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "OPEN"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "activeRequest": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "NEEDS_SUPPLEMENT"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "activeRequest": {
+                "$ref": "#/$defs/SupplementRequest"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Submission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "submittedAt",
+        "executionVersion",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "executionVersion": {
+          "const": 3
+        },
+        "status": {
+          "const": "PENDING_ADMIN_CONFIRMATION"
+        }
+      }
+    },
+    "Contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "phone"
+      ],
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        }
+      }
+    },
+    "Detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task",
+        "pickupAddress",
+        "deliveryAddress",
+        "siteContact",
+        "plannedStartAt",
+        "plannedEndAt",
+        "mainVehiclePlate",
+        "trailerPlate",
+        "policy",
+        "photos",
+        "exceptions",
+        "history"
+      ],
+      "properties": {
+        "task": {
+          "$ref": "#/$defs/Task"
+        },
+        "pickupAddress": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "deliveryAddress": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "siteContact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Contact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plannedStartAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plannedEndAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mainVehiclePlate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "trailerPlate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "policy": {
+          "$ref": "#/$defs/Policy"
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Photo"
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExceptionCase"
+          }
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Event"
+          }
+        }
+      }
+    },
+    "Result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assignmentId",
+        "taskId",
+        "generation",
+        "execution",
+        "event",
+        "photo",
+        "exception",
+        "submission"
+      ],
+      "properties": {
+        "assignmentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "execution": {
+          "$ref": "#/$defs/Execution"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Photo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exception": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExceptionCase"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "submission": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Submission"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "ACK"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "DEPART"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "PROGRESS"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "ARRIVE"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "SUBMIT"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "$ref": "#/$defs/Submission"
+              },
+              "execution": {
+                "properties": {
+                  "phase": {
+                    "const": "AWAITING_COMPLETION"
+                  },
+                  "version": {
+                    "const": 3
+                  },
+                  "submissionStatus": {
+                    "const": "PENDING_ADMIN_CONFIRMATION"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "UPLOAD_PHOTO"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "$ref": "#/$defs/Photo"
+              },
+              "exception": {
+                "const": null
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "REPORT_EXCEPTION"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "$ref": "#/$defs/ExceptionCase"
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "properties": {
+                  "action": {
+                    "const": "SUPPLEMENT"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "photo": {
+                "const": null
+              },
+              "exception": {
+                "$ref": "#/$defs/ExceptionCase"
+              },
+              "submission": {
+                "const": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Driver005TaskListEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "code",
+        "message",
+        "timestamp",
+        "data"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "NON_FORMAL_005"
+        },
+        "code": {
+          "const": "0000"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Task"
+          }
+        }
+      }
+    },
+    "Driver005DetailEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "code",
+        "message",
+        "timestamp",
+        "data"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "NON_FORMAL_005"
+        },
+        "code": {
+          "const": "0000"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "$ref": "#/$defs/Detail"
+        }
+      }
+    },
+    "Driver005ResultEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "code",
+        "message",
+        "timestamp",
+        "data"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "NON_FORMAL_005"
+        },
+        "code": {
+          "const": "0000"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "$ref": "#/$defs/Result"
+        }
+      }
+    },
+    "Driver005ErrorEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "code",
+        "message",
+        "timestamp",
+        "data"
+      ],
+      "properties": {
+        "protocol": {
+          "const": "NON_FORMAL_005"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^HARNESS_005_[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+            },
+            "currentVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
+    "AcceptCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "DepartCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion",
+        "photoIds"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "ProgressCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "ArriveCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion",
+        "photoIds"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      }
+    },
+    "SubmitCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "ReportExceptionCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion",
+        "photoIds",
+        "reason"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SupplementCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedGeneration",
+        "expectedExecutionVersion",
+        "photoIds",
+        "reason",
+        "exceptionId",
+        "requestId",
+        "expectedCaseVersion"
+      ],
+      "properties": {
+        "expectedGeneration": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expectedExecutionVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "photoIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "maxItems": 5,
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]"
+              }
+            }
+          ]
+        },
+        "exceptionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "expectedCaseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  }
+}

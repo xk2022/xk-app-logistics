@@ -1,0 +1,53 @@
+.d005-entry { min-height: 100vh; background: #f3f6f8; color: #14283b; }
+.d005-entry-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.2rem max(1rem, calc((100vw - 76rem) / 2)); background: #102c40; color: white; }
+.d005-entry-header strong { font-size: 1.2rem; letter-spacing: .02em; }
+.d005-entry-header p { margin: .25rem 0 0; color: #d2e3e9; }
+.d005-entry-main { max-width: 76rem; margin: 0 auto; padding: 1.25rem; }
+.d005-session-tools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.d005-entry button, .d005-entry input, .d005-entry select, .d005-entry textarea { min-height: 44px; }
+.d005-entry button { cursor: pointer; border: 1px solid #9aaeba; background: #fff; color: #17384c; border-radius: .5rem; padding: .65rem .9rem; font: inherit; }
+.d005-entry button:disabled { cursor: not-allowed; opacity: .6; }
+.d005-entry button:focus-visible, .d005-entry input:focus-visible, .d005-entry textarea:focus-visible, .d005-entry select:focus-visible { outline: 3px solid #008f8b; outline-offset: 3px; }
+.d005-entry button.d005-primary { border-color: #087a76; background: #087a76; color: white; font-weight: 700; }
+.d005-entry button.d005-danger { border-color: #a83d3d; color: #8e2727; }
+.d005-card, .d005-warning { min-width: 0; min-inline-size: 0; border: 1px solid #d0dde4; border-radius: .8rem; background: white; padding: 1.25rem; margin: 0 0 1rem; overflow-wrap: anywhere; }
+.d005-warning { border-color: #d4aa45; background: #fff7df; }
+.d005-environment { margin: 0 0 1rem; font-size: .875rem; color: #52677a; }
+.d005-grid { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); gap: 1rem; }
+.d005-card h1, .d005-card h2, .d005-card h3 { margin-top: 0; }
+.d005-tools, .d005-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.d005-tools { justify-content: space-between; margin-bottom: 1rem; }
+.d005-task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.d005-task-button { width: 100%; text-align: left; display: grid; gap: .45rem; }
+.d005-task-button[aria-current=true] { border-color: #087a76; box-shadow: inset 4px 0 #087a76; }
+.d005-muted { color: #597082; font-size: .9rem; }
+.d005-badge { display: inline-block; width: fit-content; font-size: .8rem; border-radius: 2rem; padding: .25rem .6rem; background: #e7f1f3; color: #155260; font-weight: 700; }
+.d005-source { display: grid; grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr); gap: .5rem 1rem; }
+.d005-source dt { color: #597082; }
+.d005-source dd { margin: 0; white-space: pre-wrap; }
+.d005-stack { display: grid; gap: .75rem; }
+.d005-stack label { font-weight: 600; }
+.d005-stack input:not([type=checkbox]), .d005-stack select, .d005-stack textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #9aaeba; border-radius: .4rem; padding: .7rem; font: inherit; background: white; }
+.d005-stack textarea { min-height: 7rem; resize: vertical; }
+.d005-photo-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.d005-photo { display: flex; gap: .65rem; align-items: flex-start; flex-wrap: wrap; border: 1px solid #d6e1e7; border-radius: .5rem; padding: .75rem; }
+.d005-photo input { width: 1.25rem; margin: .5rem 0; }
+.d005-photo-info { flex: 1; min-width: 8rem; }
+.d005-private-photo { display: block; max-width: 100%; max-height: 24rem; border-radius: .5rem; margin: .75rem 0; }
+.d005-progress { width: 100%; accent-color: #087a76; }
+.d005-history { padding-left: 1.25rem; }
+.d005-history li { margin: 0 0 .75rem; }
+.d005-review { border: 2px solid #087a76; }
+.d005-pending { background: #e9f7f0; border-color: #73b593; }
+.d005-preserve { white-space: pre-wrap; }
+@media (max-width: 720px) {
+  .d005-entry-header { align-items: flex-start; flex-direction: column; padding: 1rem; }
+  .d005-entry-main { padding: 1rem; }
+  .d005-session-tools { width: 100%; }
+  .d005-session-tools span { flex-basis: 100%; }
+  .d005-grid { grid-template-columns: minmax(0, 1fr); }
+  .d005-card, .d005-warning { padding: 1rem; }
+  .d005-actions > button { flex: 1 1 10rem; }
+  .d005-source { grid-template-columns: 1fr; gap: .2rem; }
+  .d005-source dd { margin-bottom: .6rem; }
+}

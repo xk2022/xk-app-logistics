@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["driver-acceptance", "vite.driver-acceptance.config.ts"]
+}

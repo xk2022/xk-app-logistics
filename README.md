@@ -4,7 +4,7 @@
 | --- | --- |
 | Repository | xk2022/xk-app-logistics |
 | 類型 | xk-app（Web 應用系統） |
-| 狀態 | development — M4 已交付；目前先交付離線 Showcase Demo，完整 M5 暫緩 |
+| 狀態 | development — M4 已交付、完整 M5 暫緩；LG-PRD-005 已實作且功能驗證通過；工程管理驗收待完成（IMPLEMENTED） |
 | 主要使用者 | 貨運公司管理員、調度員、司機 |
 | 核心用途 | 貨運訂單、貨櫃、分段任務、派工、回報與結案 |
 | 技術基準 | React / TypeScript / Vite、Java 21、Spring Boot、PostgreSQL 17、Flyway |
@@ -14,6 +14,7 @@
 ## 文件與開發
 
 - [文件總索引](docs/README.md)
+- [005 司機執行工程](docs/08_development/driver-execution-engine.md) · [私有照片工程](docs/08_development/driver-photo-validation.md) · [獨立候選契約](docs/06_api/driver-execution-v2-draft.json) · [驗收進度](docs/09_testing/lg-prd-005.md)
 - [Showcase 操作手冊](docs/07_ui-ux/showcase-demo.md) · [採用範圍](docs/98_decisions/2026-11-27-showcase-demo.md) · [實測與交付收據](docs/09_testing/showcase-demo-validation.md)
 - [M4-07 整合交接](docs/08_development/m4-07-integration-handoff.md) · [驗證](docs/09_testing/m4-07-validation.md) · [M4 整合報告](docs/09_testing/m4-integration-acceptance.md)
 - [司機執行工作台](docs/08_development/m4-06-driver-ui-handoff.md) · [工程採用](docs/98_decisions/2026-11-26-m4-06-engineering.md) · [驗證](docs/09_testing/m4-06-validation.md)
@@ -48,6 +49,16 @@
 - [UPMS 契約](docs/06_api/upms.md)
 - [UPMS 工程決策](docs/98_decisions/2026-11-25-upms-engineering.md)
 - [協作指引](AGENTS.md)
+
+## 005 司機執行工程（隔離驗收）
+
+005 為 **IMPLEMENTED／功能驗證通過，工程管理驗收待完成**。新增的手機優先工作台只存在獨立 `/__005__/` 合成驗收建置，透過 test-only 後端介面查詢司機本人任務，依序接受派工、上傳及明確選取出發照片、出發、運輸途中、上傳及選取抵達照片、抵達、提交完成。完成提交保持 `PENDING_ADMIN_CONFIRMATION`，不釋放司機、主車或拖板，也不直接結案。異常回報與補件保留歷史；未解除異常阻擋完成提交。
+
+照片原始內容須由伺服器驗證 JPEG／PNG、每張最多 5 MiB、寬高各最多 4096 像素、每階段最多五張及 SHA-256；出發與抵達各至少選取一張。私有讀取經目前身分與政策重新授權，不提供公開儲存網址。前端顯示實際上傳進度；版本衝突須明確讀取、比較及採用新狀態，未知交易結果只可由使用者以原次內容重試。登入失效或權限拒絕會清除私有畫面、照片預覽與本機操作。
+
+一般產品與 Showcase 不載入此入口。正式資格、政策、儲存 Provider 及照片讀取政策仍為 **BLOCKED**，一般 `/api/v2/**` 維持拒絕；隔離正向測試不構成正式啟用。管理確認、安全釋放與結案屬後續 006，本包未開始實作。實際已執行及待執行項目見[005 驗收進度](docs/09_testing/lg-prd-005.md)，隔離瀏覽器前置與限制見[測試說明](tests/driver005/README.md)。
+
+本輪有效結果為後端 108 個不同案例、前端 52 項及瀏覽器 8 個不同案例 PASS，前端 lint、兩個 TypeScript 檢查及三份獨立建置通過；已保存桌面／Pixel7 模擬的 12 張原始畫面，含實際 JVM 重啟驗證。正常 JAR 的 11 個 v2 操作均實際拒絕，沒有測試 bridge 標頭。同一保存 JAR 的新批次完整隱私查核已通過，原始封存解析失敗仍保留；初始固定來源的機密掃描四筆紀錄已逐筆證明為合成 SQL 測試標記，原始 Exit 1 不改列 SCANNER_PASS。全體交付證據隱私、安全與最終遠端核對仍屬獨立發布門檻，以受控管理驗收紀錄為準；本頁不宣告 005 最終交付結案。原始失敗、不可讀回應及歷史證據限制均保留，Pixel7 模擬不代表實體手機驗收。
 
 ## 環境與版本
 

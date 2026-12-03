@@ -26,7 +26,7 @@ public class EvidenceService {
     }
     public record Written<T>(T data,boolean replayed) {}
     public EvidenceDtos.PolicyView policy(SessionPrincipal principal,UUID assignment,HttpSession session) {
-        var owned=current(principal,assignment,session);var view=execution.view(assignment);
+        var owned=current(principal,assignment,session);legacy(assignment);var view=execution.view(assignment);
         if(!enabled(owned))return new EvidenceDtos.PolicyView(assignment,owned.assignment().taskId(),view,PolicyMode.UNCONFIRMED,null,null,"POLICY_NOT_CONFIRMED");
         var next=next(view.phase());
         if(next==null)return new EvidenceDtos.PolicyView(assignment,owned.assignment().taskId(),view,PolicyMode.SYNTHETIC_TEST_ONLY,null,null,"UNSUPPORTED_PHASE");
@@ -36,10 +36,11 @@ public class EvidenceService {
         return new EvidenceDtos.PolicyView(assignment,owned.assignment().taskId(),view,PolicyMode.SYNTHETIC_TEST_ONLY,next,rule,null);
     }
     public TmsDtos.Page<EvidenceDtos.Evidence> list(SessionPrincipal principal,UUID assignment,EvidenceValidation.Page page,HttpSession session) {
-        current(principal,assignment,session);return evidence.page(assignment,page);
+        current(principal,assignment,session);legacy(assignment);return evidence.page(assignment,page);
     }
     public byte[] content(SessionPrincipal principal,UUID assignment,UUID id,HttpSession session) {
         var owned=current(principal,assignment,session);
+        legacy(assignment);
         var stored=evidence.find(assignment,id).orElseThrow(EvidenceFailure::missing);
         if(!stored.driverId().equals(owned.driverId())||!stored.evidence().taskId().equals(owned.assignment().taskId()))throw EvidenceFailure.missing();
         if(!readEnabled(owned))throw EvidenceFailure.conflict("POLICY_NOT_CONFIRMED","尚無已核准的照片讀取政策及私有儲存");
@@ -56,7 +57,7 @@ public class EvidenceService {
             var old=previous.get();if(!old.driverId().equals(owned.driverId())||!old.evidence().assignmentId().equals(assignment)||!old.evidence().taskId().equals(owned.assignment().taskId()))throw EvidenceFailure.missing();
             sameHash(old.hash(),hash);return new Written<>(old.evidence(),true);
         }
-        var view=execution.view(assignment);version(view,expectedVersion);if(next(view.phase())==null)throw state();
+        legacy(assignment);var view=execution.view(assignment);version(view,expectedVersion);if(next(view.phase())==null)throw state();
         requireEnabled(owned);var rule=rule(owned,view);PngEvidenceValidator.validate(bytes,rule);
         UUID object=UUID.randomUUID();String sha=EvidenceValidation.digest(bytes);
         var result=new EvidenceDtos.Evidence(UUID.randomUUID(),assignment,owned.assignment().taskId(),view.phase(),view.version(),mediaType,bytes.length,sha,clock.instant().truncatedTo(ChronoUnit.MICROS),"VERIFIED");
@@ -70,7 +71,7 @@ public class EvidenceService {
             var old=previous.get();if(!old.driverId().equals(owned.driverId())||!old.result().assignmentId().equals(assignment)||!old.result().taskId().equals(owned.assignment().taskId()))throw EvidenceFailure.missing();
             sameHash(old.hash(),input.hash());return new Written<>(new EvidenceDtos.ProgressResult(assignment,owned.assignment().taskId(),old.result().execution()),true);
         }
-        var view=execution.view(assignment);version(view,input.expectedVersion());
+        legacy(assignment);var view=execution.view(assignment);version(view,input.expectedVersion());
         if(next(view.phase())!=input.targetPhase()||view.version()>=TmsValidation.MAX)throw state();
         requireEnabled(owned);var rule=rule(owned,view);
         for(UUID id:input.evidenceIds()) {
@@ -107,6 +108,7 @@ public class EvidenceService {
                 &&rule.maxPixels()>0&&rule.maxPixels()<=EvidenceValidation.HARD_CAP;
     }
     private void key(UUID actor,String path,String key){if(!dispatch.tryKey(actor,path,key))throw EvidenceFailure.conflict("IDEMPOTENCY_IN_PROGRESS","相同重送識別仍在處理");}
+    private void legacy(UUID assignment){if(execution.driverOwned(assignment))throw EvidenceFailure.missing();}
     private static void sameHash(String first,String second){if(!first.equals(second))throw EvidenceFailure.conflict("IDEMPOTENCY_KEY_REUSED","此重送識別已用於不同內容");}
     private static void version(ExecutionDtos.View view,long expected){if(view.version()!=expected)throw EvidenceFailure.conflict("VERSION_CONFLICT","執行版本已更新，請重新讀取",view.version());}
     private static EvidenceFailure state(){return EvidenceFailure.conflict("INVALID_STATE","目前階段不能執行此操作");}

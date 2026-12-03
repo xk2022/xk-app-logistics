@@ -28,8 +28,12 @@ class ExecutionStore {
                 ((Number)row.get("version")).longValue(),((Timestamp)row.get("departed_at")).toInstant());
     }
     boolean started(UUID assignmentId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM logistics.tms_execution WHERE assignment_id=?)",Boolean.class,assignmentId));
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM logistics.tms_execution WHERE assignment_id=?)",Boolean.class,assignmentId)))return true;
+        return driverSchema()&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM logistics.tms_driver_run WHERE assignment_id=? AND phase<>'WAITING')",Boolean.class,assignmentId));
     }
+    /** Older explicitly targeted migration tests keep their original schema and behavior. */
+    boolean driverSchema(){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT to_regclass('logistics.tms_execution_protocol') IS NOT NULL",Boolean.class));}
+    boolean driverOwned(UUID assignmentId){return driverSchema()&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM logistics.tms_execution_protocol WHERE assignment_id=? AND protocol='DRIVER_005')",Boolean.class,assignmentId));}
     Optional<Receipt> receipt(UUID actorId,String path,String key) {
         var rows=jdbc.queryForList("SELECT request_hash,driver_id,original_data::text FROM logistics.tms_execution_command "
                 +"WHERE company_scope=? AND actor_id=? AND http_method='POST' AND canonical_path=? AND idempotency_key=?",
