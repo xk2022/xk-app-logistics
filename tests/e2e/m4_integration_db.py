@@ -27,7 +27,8 @@ TABLES = (
     "fms_vehicle", "order_acceptance_event", "order_core", "order_draft_revision",
     "task_dependency", "tms_assignment", "tms_completion", "tms_completion_command",
     "tms_completion_confirmation", "tms_completion_confirmation_command",
-    "tms_dispatch_event", "tms_exception", "tms_exception_command",
+    "tms_dispatch_event", "tms_exception", "tms_exception_approval",
+    "tms_exception_approval_consumption", "tms_exception_command",
     "tms_exception_event", "tms_exception_event_evidence",
     "tms_exception_supplement_evidence", "tms_exception_supplement_request",
     "tms_execution", "tms_execution_command", "tms_execution_event",
@@ -411,7 +412,7 @@ def _validate_snapshot(value: Any) -> None:
     history = value.get("history")
     _require(isinstance(history, list))
     versions = [row.get("version") for row in history if row.get("version") is not None]
-    _require(versions == [str(number) for number in range(1, 15)])
+    _require(versions == [str(number) for number in range(1, 16)])
     _require(all(row.get("success") is True for row in history))
     for field in ("accounts", "audit"):
         _require(isinstance(value.get(field), dict))
@@ -424,7 +425,7 @@ def _validate_snapshot(value: Any) -> None:
 
 
 def assert_equal(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
-    """Assert full47 restored equality without comparing the different DB name."""
+    """Assert current-schema restored equality without comparing the different DB name."""
     _validate_snapshot(before)
     _validate_snapshot(after)
     for key in ("serverVersion", "encoding", "collation", "data", "schema", "photo",

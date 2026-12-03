@@ -682,13 +682,13 @@ UNCONFIRMED policy, upgrade/seal/rollback and provenance matrices retain the
 existing backend and meaningful client/model test obligations; browser evidence
 is not a substitute for those checks.
 
-CI validates health/status, Flyway V1–V14 on an empty database, exact UPMS/ADM/CRM/TOM/FMS/TMS
-tables (47 including Flyway), the fixed ORDER_TYPE enum and four empty configurable categories,
+CI validates health/status, Flyway V1–V15 on an empty database, exact UPMS/ADM/CRM/TOM/FMS/TMS
+tables (49 including Flyway), the fixed ORDER_TYPE enum and four empty configurable categories,
 absence of seeded accounts, parameter definitions/values, CRM records, TOM records,
 vehicles, drivers, dispatch assignments/events/reservations, execution/event/command
 records, evidence/objects/event-links/upload-ledgers, exception/supplement facts,
-completion/release ledgers, administrative confirmation facts and closure
-witnesses/manifests/ledgers, restart stability,
+completion/release ledgers, administrative confirmation facts, closure
+witnesses/manifests/ledgers, the two empty exception approval ledgers, restart stability,
 and these browser flows. Report upload requires the privacy check to confirm
 that fixture credentials and trace archives are absent.
 It removes its credential file, disposable containers, and database volume after
@@ -704,7 +704,8 @@ rm -f /tmp/xk-e2e.env
 ## M4-07 required full integration drill
 
 The short browser command above is not the full M4 acceptance. Run the twelve
-stdlib CHECK comparison regression cases before integration, and the drill after
+stdlib CHECK comparison regression cases and four exact current-schema snapshot
+cases before integration, and the drill after
 all forty cases, using the same source project, fixture and combined inventory:
 
 ```sh
@@ -721,7 +722,7 @@ python3 tests/e2e/m4-integration-drill.py \
 Use a fresh nonexistent private work directory and an unused loopback restore
 port. The stdlib-only tool validates the source Compose project and gateway,
 creates H/P/C/A cohorts using real HTTPS APIs, then verifies populated PG/backend
-restart, all 47 tables and logical schema, private photo integrity, a full PG17
+restart, all 49 current tables and logical schema, private photo integrity, a full PG17
 custom dump restored to a differently named database, and an unmodified normal
 production JAR. The wrong-actual-database synthetic factory must refuse startup;
 normal policy refuses fresh eligible operations while historical receipts and
@@ -730,6 +731,10 @@ Console guard with independent account/audit allowlists and unchanged business
 facts. The twelve unit cases retain literal values, order, operators, metadata
 and unknown CHECK syntax while allowing only the two observed lossless enum
 ARRAY deparses. No SQL repair, trigger disabling or product policy change occurs.
+
+Current operational checks include V15 and its two approval ledgers. Historical
+M4 evidence remains V14 / 47 tables; updating these expected inventories does not
+claim that the full browser/recovery drill or CI was rerun for 004D-04.
 
 After the drill, run all ten existing response validators, collect diagnostics,
 and only then run `assert_report_privacy.py` with `E2E_FIXTURE_PATH` temporarily

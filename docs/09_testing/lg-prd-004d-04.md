@@ -79,8 +79,9 @@ class inventories remain private. Synthetic allow policies are absent from the
 normal JAR.
 
 V1–V14, all 29 existing API documents, existing security guards, dependencies,
-workflow, recommendation implementation, and frontend bytes are compared with
-the accepted baseline. The corrected independent source/DDL review supersedes
+recommendation implementation, and frontend bytes are compared with the accepted
+baseline. Workflow triggers and security checks retain their original behavior.
+The corrected independent source/DDL review supersedes
 the preliminary review's mistaken JDBC-holder assumption; both are retained.
 Secret scans use the unchanged default rules, with actual scanner exit codes
 and any finding review recorded in private delivery receipts.
@@ -92,3 +93,24 @@ not this batch's results. Customer designation/whitelist and qualification polic
 remain unapproved. Future dispatch receipt integration, v1 bypass prevention,
 and engineering management acceptance are still required before the next stage;
 formal v2 denial remains active.
+
+## V15 operational-tool compatibility supplement
+
+A final source audit found that the existing CI empty-database inventory and
+restore-tool snapshot validator still expected V14 / 47 tables. The follow-up
+commit updates the exact current inventory to V15 / 49, adds zero-row checks for
+both approval ledgers, and retains the existing V14 check. Trigger conditions,
+jobs, permissions, pinned actions, and security/scan checks are unchanged.
+Historical M4 evidence remains V14 / 47.
+
+The affected stdlib restore-tool suite actually completed **16 PASS / 0 FAIL**:
+the original 12 CHECK comparison cases plus four new exact-snapshot cases. Missing
+or changed approval ledgers, unknown extra tables, and missing/extra/reordered
+migrations still reject; this is an updated exact inventory, not a wildcard.
+No backend input changed after the 114-case batch. Its complete 276-file manifest
+is checked against the final follow-up commit as well. The original candidate's
+evidence remains immutable, with this supplement and precise final SHA recorded
+separately in private publication receipts.
+
+This supplementary tool verification does not execute CI, browsers, the complete
+restore drill, or a second backend regression batch. Those remain NOT RUN.

@@ -1,4 +1,4 @@
-"""Pure tests for the narrowly scoped PostgreSQL CHECK deparser comparison.
+"""Pure tests for PostgreSQL CHECK comparison and exact current-schema snapshots.
 
 No PostgreSQL, Docker, files with private checkpoints, or application runtime.
 """
@@ -6,7 +6,8 @@ import copy
 import json
 import unittest
 
-from m4_integration_db import _canonical_schema, normalize_check_definition
+from m4_integration_db import (TABLES, DbFailure, _canonical_schema, _validate_snapshot,
+                               assert_equal, normalize_check_definition)
 
 
 SOURCE = "CHECK (((role)::text = ANY ((ARRAY['ADMIN'::character varying, 'DISPATCHER'::character varying, 'DRIVER'::character varying])::text[])))"
@@ -150,6 +151,58 @@ class CheckDeparserTest(unittest.TestCase):
         _canonical_schema(original)
         _canonical_schema(changed)
         self.assertNotEqual(original["sha256"], changed["sha256"])
+
+
+class CurrentSchemaSnapshotTest(unittest.TestCase):
+    """New ledgers must be included without accepting missing or unknown objects."""
+
+    def checkpoint(self):
+        return {
+            "database": "synthetic_checkpoint", "serverVersion": "170012", "encoding": "UTF8",
+            "collation": ["C", "C", "c", None], "observedAt": "2026-12-03T00:00:00Z",
+            "data": {name: {"count": 1 if name == "upms_lock" else 0, "sha256": "0" * 64}
+                     for name in TABLES},
+            "schema": {"count": 1, "kinds": {"relation": 1}, "sha256": "0" * 64},
+            "photo": {"count": 0, "valid": 0, "sha256": "0" * 64},
+            "history": [{"version": str(number), "success": True} for number in range(1, 16)],
+            "accounts": {}, "audit": {}, "lock": [{"id": 1}],
+        }
+
+    def test_complete_v15_snapshot_compares_both_approval_ledgers(self):
+        before = self.checkpoint()
+        result = assert_equal(before, copy.deepcopy(before))
+        self.assertEqual(result["tablesCompared"], 49)
+        self.assertEqual(result["tablesEqual"], 49)
+
+    def test_missing_or_changed_either_approval_ledger_rejects_snapshot(self):
+        for table in ("tms_exception_approval", "tms_exception_approval_consumption"):
+            with self.subTest(table=table):
+                incomplete = self.checkpoint()
+                del incomplete["data"][table]
+                with self.assertRaises(DbFailure):
+                    _validate_snapshot(incomplete)
+                changed = self.checkpoint()
+                changed["data"][table] = {"count": 1, "sha256": "1" * 64}
+                with self.assertRaises(DbFailure):
+                    assert_equal(self.checkpoint(), changed)
+
+    def test_unknown_extra_table_rejects_snapshot(self):
+        expanded = self.checkpoint()
+        expanded["data"]["synthetic_unapproved_table"] = {"count": 0, "sha256": "0" * 64}
+        with self.assertRaises(DbFailure):
+            _validate_snapshot(expanded)
+
+    def test_missing_extra_or_reordered_migration_rejects_snapshot(self):
+        for history in (
+            [{"version": str(number), "success": True} for number in range(1, 15)],
+            [{"version": str(number), "success": True} for number in range(1, 17)],
+            list(reversed(self.checkpoint()["history"])),
+        ):
+            with self.subTest(history=history):
+                changed = self.checkpoint()
+                changed["history"] = history
+                with self.assertRaises(DbFailure):
+                    _validate_snapshot(changed)
 
 
 if __name__ == "__main__":

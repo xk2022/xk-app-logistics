@@ -404,10 +404,11 @@ class Drill:
         require((b"Synthetic dispatch policy requires the isolated xk_logistics_e2e database" in output
                  or b"Synthetic evidence requires the isolated xk_logistics_e2e database" in output)
                 and b"Tomcat started" not in output, "synthetic_wrong_database_gate_missing")
-        assert_equal(before, self.snap(database))
+        unchanged = assert_equal(before, self.snap(database))
         self.remove_container(name)
         self.summary["checks"]["syntheticFactoryWrongDatabase"] = {"actualDatabaseDifferent": True,
-            "startupRefused": True, "all47Unchanged": True}
+            "startupRefused": True, "allTablesUnchanged": True,
+            "tablesCompared": unchanged["tablesCompared"]}
 
     def container_intent(self, kind: str) -> str:
         name = "xk-m407-" + kind + "-" + self.state["nonce"]
